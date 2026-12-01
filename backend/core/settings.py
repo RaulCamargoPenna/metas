@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     'django_filters',
     'accounts',
     'goals',
+    'ia',
 ]
 
 MIDDLEWARE = [
@@ -100,7 +101,7 @@ REST_FRAMEWORK = {
 }
 
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=59),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=59, days=1),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
 }
 
@@ -165,7 +166,7 @@ LOGGING = {
 
 CACHES = {
     "default": {
-        "BACKEND": "django_prometheus.cache.backends.redis.NativeRedisCache",
+        "BACKEND": "django_prometheus.cache.backends.redis.RedisCache",
         "LOCATION": "redis://127.0.0.1:6379",
         "OPTIONS": {
             "db": '0',
