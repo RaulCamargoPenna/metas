@@ -17,3 +17,8 @@ export const kicker = 'text-[11px] font-extrabold uppercase tracking-[0.22em] te
 export const formError = 'rounded-xl border border-rose-200/80 bg-rose-50/75 px-4 py-3 text-xs text-rose-700'
 
 export const formSuccess = 'rounded-xl border border-emerald-200/80 bg-emerald-50/75 px-4 py-3 text-xs text-emerald-800'
+
+// Superfícies e ações compartilhadas pelas áreas sociais do produto.
+export const socialSurface = 'rounded-[24px] border border-white/75 bg-white/65 shadow-[0_18px_55px_-30px_rgba(20,69,48,0.32)] backdrop-blur-[24px]'
+export const socialInset = 'rounded-2xl border border-emerald-900/5 bg-emerald-50/55'
+export const socialAction = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold text-slate-600 transition hover:bg-emerald-50/80 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700'

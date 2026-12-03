@@ -19,6 +19,8 @@ describe('minhas metas', () => {
     expect(await screen.findByRole('heading', { name: 'Correr 10 km' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Ler mais livros' })).not.toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('searchbox', { name: 'Usuário' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/metas criadas|metas concluídas carregadas/)).not.toBeInTheDocument()
     expect(screen.getByText('2 tarefas')).toBeInTheDocument()
     expect(screen.queryByText('◌ Privada')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Correr 10 km/ })).toHaveAttribute('href', '/metas/g1')
@@ -50,9 +52,9 @@ describe('minhas metas', () => {
     const otherGoal = { ...listedGoal, id: 'g2', name: 'Ler 20 livros', description: 'Leitura diária' }
     const fetchMock = mockFetch({
       'GET /api/v1/goals': json({ count: 2, results: [listedGoal], next: 'http://localhost/api/v1/goals?page=2' }),
-      'GET /api/v1/goals?user=&description=&name=livr': json({ count: 2, results: [otherGoal], next: 'http://localhost/api/v1/goals?user=&description=&name=livr&page=2' }),
-      'GET /api/v1/goals?user=&description=&name=livr&page=2': json({ count: 2, results: [{ ...otherGoal, id: 'g3', name: 'Ler mais livros' }], next: null }),
-      'GET /api/v1/goals?user=ana&description=const&name=': json({ count: 1, results: [listedGoal], next: null }),
+      'GET /api/v1/goals?description=&name=livr': json({ count: 2, results: [otherGoal], next: 'http://localhost/api/v1/goals?description=&name=livr&page=2' }),
+      'GET /api/v1/goals?description=&name=livr&page=2': json({ count: 2, results: [{ ...otherGoal, id: 'g3', name: 'Ler mais livros' }], next: null }),
+      'GET /api/v1/goals?description=const&name=': json({ count: 1, results: [listedGoal], next: null }),
     })
     renderAt('/metas')
     await screen.findByRole('heading', { name: 'Correr 10 km' })
@@ -62,16 +64,13 @@ describe('minhas metas', () => {
     await browser.click(screen.getByRole('button', { name: 'Carregar mais metas' }))
     expect(await screen.findByRole('heading', { name: 'Ler mais livros' })).toBeInTheDocument()
     act(() => {
-      fireEvent.change(screen.getByRole('searchbox', { name: 'Usuário' }), { target: { value: 'ana' } })
       fireEvent.change(screen.getByRole('searchbox', { name: 'Descrição' }), { target: { value: 'const' } })
       fireEvent.change(screen.getByRole('searchbox', { name: 'Nome da meta' }), { target: { value: '' } })
     })
     expect(await screen.findByRole('heading', { name: 'Correr 10 km' })).toBeInTheDocument()
-    expect(screen.getByText('1')).toBeInTheDocument()
-    expect(fetchMock.mock.calls.map(([input]) => new URL(input, window.location.origin).search)).toContain('?user=&description=&name=livr&page=2')
-    expect(fetchMock.mock.calls.map(([input]) => new URL(input, window.location.origin).search)).toContain('?user=ana&description=const&name=')
+    expect(fetchMock.mock.calls.map(([input]) => new URL(input, window.location.origin).search)).toContain('?description=&name=livr&page=2')
+    expect(fetchMock.mock.calls.map(([input]) => new URL(input, window.location.origin).search)).toContain('?description=const&name=')
     act(() => {
-      fireEvent.change(screen.getByRole('searchbox', { name: 'Usuário' }), { target: { value: '' } })
       fireEvent.change(screen.getByRole('searchbox', { name: 'Descrição' }), { target: { value: '' } })
     })
     await waitFor(() => expect(fetchMock.mock.calls.map(([input]) => new URL(input, window.location.origin).search).filter((search) => search === '')).toHaveLength(2))
@@ -128,6 +127,54 @@ describe('minhas metas', () => {
     expect(screen.getByRole('link', { name: /Criar minha primeira meta/ })).toHaveAttribute('href', '/metas/nova')
   })
 
+  it('carrega a análise ao expandir e formata o Markdown sem executar HTML', async () => {
+    signedIn()
+    const browser = userEvent.setup()
+    const fetchMock = mockFetch({
+      'GET /api/v1/goals': json({ results: [listedGoal], next: null }),
+      'GET /api/v1/ia/insights': json({ detail: {
+        analise_progresso: '## Seu progresso\n\nVocê concluiu **2 tarefas**.\n\n- Continue treinando\n- Descanse bem\n\n| Meta | Status |\n| --- | --- |\n| Correr | Em andamento |\n\n<script>alert(1)</script>',
+        metas_sugeridas: ['Caminhar duas vezes por semana', '**Alongar** após o treino', 'Participar de uma corrida'],
+      } }),
+    })
+    renderAt('/metas')
+    await screen.findByRole('heading', { name: 'Correr 10 km' })
+    expect(fetchMock).toHaveBeenCalledOnce()
+    await browser.click(screen.getByRole('button', { name: /Ver análise/ }))
+    expect(await screen.findByRole('heading', { name: 'Seu progresso' }, { timeout: 10000 })).toBeInTheDocument()
+    expect(screen.getByText('2 tarefas', { selector: 'strong' })).toBeInTheDocument()
+    expect(screen.getByText('Continue treinando').closest('li')).toBeInTheDocument()
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Metas sugeridas para você' })).toBeInTheDocument()
+    expect(screen.getByText('Caminhar duas vezes por semana')).toBeInTheDocument()
+    expect(screen.getByText('Alongar', { selector: 'strong' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Atualizar análise' })).not.toBeInTheDocument()
+    expect(document.querySelector('script')).toBeNull()
+    expect(fetchMock.mock.calls.map(([input]) => new URL(input, window.location.origin).pathname)).toContain('/api/v1/ia/insights')
+    await browser.click(screen.getByRole('button', { name: /Recolher análise/ }))
+    expect(screen.queryByRole('heading', { name: 'Seu progresso' })).not.toBeInTheDocument()
+    await browser.click(screen.getByRole('button', { name: /Ver análise/ }))
+    expect(screen.getByRole('heading', { name: 'Seu progresso' })).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  }, 15000)
+
+  it('mostra erro na análise e permite tentar novamente', async () => {
+    signedIn()
+    const browser = userEvent.setup()
+    let attempts = 0
+    mockFetch({
+      'GET /api/v1/goals': json({ results: [], next: null }),
+      'GET /api/v1/ia/insights': () => ++attempts === 1 ? json({ detail: 'Serviço indisponível.' }, 503) : json({ details: JSON.stringify({ analise_progresso: '### Próximos passos\n\nSiga em frente.', metas_sugeridas: ['Ler mais', 'Treinar mais', 'Descansar melhor'] }) }),
+    })
+    renderAt('/metas')
+    await browser.click(screen.getByRole('button', { name: /Ver análise/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Serviço indisponível.')
+    await browser.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    expect(await screen.findByRole('heading', { name: 'Próximos passos' })).toBeInTheDocument()
+    expect(screen.getByText('Descansar melhor')).toBeInTheDocument()
+    expect(attempts).toBe(2)
+  })
+
   it('cria uma meta pública e abre sua página de tarefas', async () => {
     signedIn()
     const browser = userEvent.setup()
@@ -165,6 +212,63 @@ describe('minhas metas', () => {
 })
 
 describe('tarefas e visibilidade de uma meta', () => {
+  it('edita nome e descrição e mostra os dados salvos pela API', async () => {
+    signedIn()
+    const browser = userEvent.setup()
+    const updatedGoal = { ...goal, name: 'Correr meia maratona', description: 'Treinar quatro vezes por semana' }
+    mockFetch({
+      'GET /api/v1/goals/g1': json(goal),
+      'GET /api/v1/tasks?goal=g1': json({ results: [], next: null }),
+      'PATCH /api/v1/goals/g1': (options) => {
+        expect(JSON.parse(options.body)).toEqual({ name: updatedGoal.name, description: updatedGoal.description })
+        return json(updatedGoal)
+      },
+    })
+    renderAt('/metas/g1')
+    await browser.click(await screen.findByRole('button', { name: 'Editar nome e descrição' }))
+    await browser.clear(screen.getByLabelText('Nome da meta'))
+    await browser.type(screen.getByLabelText('Nome da meta'), updatedGoal.name)
+    await browser.clear(screen.getByLabelText('Descrição da meta'))
+    await browser.type(screen.getByLabelText('Descrição da meta'), updatedGoal.description)
+    await browser.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+    expect(await screen.findByRole('heading', { name: updatedGoal.name })).toBeInTheDocument()
+    expect(screen.getByText(updatedGoal.description)).toBeInTheDocument()
+    expect(screen.getByText('Meta atualizada com sucesso.')).toBeInTheDocument()
+  })
+
+  it('cancela a edição sem salvar os campos', async () => {
+    signedIn()
+    const browser = userEvent.setup()
+    const fetchMock = mockFetch({
+      'GET /api/v1/goals/g1': json(goal),
+      'GET /api/v1/tasks?goal=g1': json({ results: [], next: null }),
+    })
+    renderAt('/metas/g1')
+    await browser.click(await screen.findByRole('button', { name: 'Editar nome e descrição' }))
+    await browser.clear(screen.getByLabelText('Nome da meta'))
+    await browser.type(screen.getByLabelText('Nome da meta'), 'Outro nome')
+    await browser.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.getByRole('heading', { name: goal.name })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([, options]) => options?.method === 'PATCH')).toBe(false)
+  })
+
+  it('mantém os campos abertos e mostra o erro quando a API rejeita a edição', async () => {
+    signedIn()
+    const browser = userEvent.setup()
+    mockFetch({
+      'GET /api/v1/goals/g1': json(goal),
+      'GET /api/v1/tasks?goal=g1': json({ results: [], next: null }),
+      'PATCH /api/v1/goals/g1': json({ name: ['Nome já existe.'] }, 400),
+    })
+    renderAt('/metas/g1')
+    await browser.click(await screen.findByRole('button', { name: 'Editar nome e descrição' }))
+    await browser.clear(screen.getByLabelText('Nome da meta'))
+    await browser.type(screen.getByLabelText('Nome da meta'), 'Meta repetida')
+    await browser.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nome: Nome já existe.')
+    expect(screen.getByLabelText('Nome da meta')).toHaveValue('Meta repetida')
+  })
+
   it('pede confirmação antes de excluir a meta e volta para a lista após sucesso', async () => {
     signedIn()
     const browser = userEvent.setup()
@@ -271,6 +375,103 @@ describe('tarefas e visibilidade de uma meta', () => {
     await browser.click(await screen.findByRole('button', { name: 'Concluir Correr 3 km' }))
     expect(await screen.findByText('100%')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Marcar Correr 3 km como pendente' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('edita nome e descrição de uma tarefa', async () => {
+    signedIn()
+    const browser = userEvent.setup()
+    const updatedTask = { ...firstTask, name: 'Correr 5 km', description: 'Aumentar a distância' }
+    mockFetch({
+      'GET /api/v1/goals/g1': json(goal),
+      'GET /api/v1/tasks?goal=g1': json({ results: [firstTask], next: null }),
+      'PATCH /api/v1/tasks/t1': (options) => {
+        expect(JSON.parse(options.body)).toEqual({ name: updatedTask.name, description: updatedTask.description })
+        return json(updatedTask)
+      },
+    })
+    renderAt('/metas/g1')
+    await browser.click(await screen.findByRole('button', { name: 'Editar Correr 3 km' }))
+    const form = screen.getByRole('button', { name: 'Salvar tarefa' }).closest('form')
+    await browser.clear(within(form).getByLabelText('Nome da tarefa'))
+    await browser.type(within(form).getByLabelText('Nome da tarefa'), updatedTask.name)
+    await browser.clear(within(form).getByLabelText('Descrição da tarefa'))
+    await browser.type(within(form).getByLabelText('Descrição da tarefa'), updatedTask.description)
+    await browser.click(within(form).getByRole('button', { name: 'Salvar tarefa' }))
+    expect(await screen.findByRole('heading', { name: updatedTask.name })).toBeInTheDocument()
+    expect(screen.getByText(updatedTask.description)).toBeInTheDocument()
+  })
+
+  it('cancela a edição de uma tarefa sem enviar alterações', async () => {
+    signedIn()
+    const browser = userEvent.setup()
+    const fetchMock = mockFetch({
+      'GET /api/v1/goals/g1': json(goal),
+      'GET /api/v1/tasks?goal=g1': json({ results: [firstTask], next: null }),
+    })
+    renderAt('/metas/g1')
+    await browser.click(await screen.findByRole('button', { name: 'Editar Correr 3 km' }))
+    const form = screen.getByRole('button', { name: 'Salvar tarefa' }).closest('form')
+    await browser.clear(within(form).getByLabelText('Nome da tarefa'))
+    await browser.type(within(form).getByLabelText('Nome da tarefa'), 'Outro nome')
+    await browser.click(within(form).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.getByRole('heading', { name: firstTask.name })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([, options]) => options?.method === 'PATCH')).toBe(false)
+  })
+
+  it('mantém a edição aberta quando a API rejeita a tarefa', async () => {
+    signedIn()
+    const browser = userEvent.setup()
+    mockFetch({
+      'GET /api/v1/goals/g1': json(goal),
+      'GET /api/v1/tasks?goal=g1': json({ results: [firstTask], next: null }),
+      'PATCH /api/v1/tasks/t1': json({ name: ['Nome inválido.'] }, 400),
+    })
+    renderAt('/metas/g1')
+    await browser.click(await screen.findByRole('button', { name: 'Editar Correr 3 km' }))
+    const form = screen.getByRole('button', { name: 'Salvar tarefa' }).closest('form')
+    await browser.click(within(form).getByRole('button', { name: 'Salvar tarefa' }))
+    expect(await within(form).findByRole('alert')).toHaveTextContent('Nome: Nome inválido.')
+    expect(within(form).getByLabelText('Nome da tarefa')).toHaveValue(firstTask.name)
+  })
+
+  it('confirma antes de excluir uma tarefa e atualiza a lista e o progresso', async () => {
+    signedIn()
+    const browser = userEvent.setup()
+    let goalReads = 0
+    const fetchMock = mockFetch({
+      'GET /api/v1/goals/g1': () => json({ ...goal, progress: goalReads++ ? 0 : 100 }),
+      'GET /api/v1/tasks?goal=g1': json({ results: [{ ...firstTask, completed: true }], next: null }),
+      'DELETE /api/v1/tasks/t1': new Response(null, { status: 204 }),
+    })
+    renderAt('/metas/g1')
+    await browser.click(await screen.findByRole('button', { name: 'Excluir Correr 3 km' }))
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent('A tarefa “Correr 3 km” será removida')
+    expect(fetchMock.mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false)
+    await browser.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.getByRole('heading', { name: firstTask.name })).toBeInTheDocument()
+    await browser.click(screen.getByRole('button', { name: 'Excluir Correr 3 km' }))
+    await browser.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Excluir tarefa' }))
+    expect(await screen.findByText('Tarefa excluída com sucesso.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Ainda não há tarefas' })).toBeInTheDocument()
+    expect(screen.getByText('0%')).toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([, options]) => options?.method === 'DELETE')).toHaveLength(1)
+  })
+
+  it('mantém a tarefa quando a exclusão falha', async () => {
+    signedIn()
+    const browser = userEvent.setup()
+    mockFetch({
+      'GET /api/v1/goals/g1': json(goal),
+      'GET /api/v1/tasks?goal=g1': json({ results: [firstTask], next: null }),
+      'DELETE /api/v1/tasks/t1': json({ detail: 'Não foi possível excluir.' }, 400),
+    })
+    renderAt('/metas/g1')
+    await browser.click(await screen.findByRole('button', { name: 'Excluir Correr 3 km' }))
+    const dialog = screen.getByRole('alertdialog')
+    await browser.click(within(dialog).getByRole('button', { name: 'Excluir tarefa' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Não foi possível excluir.')
+    expect(screen.getByRole('heading', { name: firstTask.name })).toBeInTheDocument()
   })
 
   it('altera a visibilidade por PATCH e reflete o retorno da API', async () => {

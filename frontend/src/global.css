@@ -2,4 +2,9 @@
 
 @theme {
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-brand-deep: #083b2a;
+  --color-brand-main: #047857;
+  --color-brand-soft: #d1fae5;
+  --color-canvas: #f5f8f3;
+  --color-ink: #17342b;
 }

@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { apiRequest, readApiError, SessionExpiredError } from '../lib/api'
+import { socialAction } from '../lib/ui'
 
 function isDuplicateLike(data) {
   return /unique|already|exist|duplic|já|integrity/i.test(JSON.stringify(data))
 }
 
-export function GoalLikeButton({ goalId, totalLikes = 0, alreadyLiked = false }) {
+export function GoalLikeButton({ goalId, totalLikes = 0, alreadyLiked = false, variant = 'default' }) {
   const navigate = useNavigate()
   const [count, setCount] = useState(Number(totalLikes) || 0)
   const [liked, setLiked] = useState(Boolean(alreadyLiked))
@@ -87,9 +88,9 @@ export function GoalLikeButton({ goalId, totalLikes = 0, alreadyLiked = false })
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" aria-label={liked ? 'Remover curtida' : 'Curtir meta'} aria-pressed={liked} disabled={busy} onClick={toggleLike} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold backdrop-blur-lg transition disabled:cursor-wait disabled:opacity-60 ${liked ? 'border-rose-200/80 bg-rose-50/75 text-rose-700 hover:bg-rose-100/80' : 'border-white/80 bg-white/55 text-emerald-800 hover:bg-white/85'}`}><span aria-hidden="true">{liked ? '♥' : '♡'}</span>{liked ? 'Curtido' : 'Curtir'}</button>
-      <span className="text-xs font-semibold text-slate-600" aria-label={`${count} ${count === 1 ? 'curtida' : 'curtidas'}`}>{count} {count === 1 ? 'curtida' : 'curtidas'}</span>
+    <div className={`flex flex-wrap items-center gap-2 ${variant === 'social' ? 'min-w-0 flex-1' : ''}`}>
+      <button type="button" aria-label={liked ? 'Remover curtida' : 'Curtir meta'} aria-pressed={liked} disabled={busy} onClick={toggleLike} className={variant === 'social' ? `${socialAction} w-full flex-1 disabled:cursor-wait disabled:opacity-60 ${liked ? 'text-rose-700' : ''}` : `inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold backdrop-blur-lg transition disabled:cursor-wait disabled:opacity-60 ${liked ? 'border-rose-200/80 bg-rose-50/75 text-rose-700 hover:bg-rose-100/80' : 'border-white/80 bg-white/55 text-emerald-800 hover:bg-white/85'}`}><span aria-hidden="true">{liked ? '♥' : '♡'}</span>{liked ? 'Curtido' : 'Curtir'}{variant === 'social' && <span className="text-xs font-semibold opacity-70" aria-hidden="true">{count}</span>}</button>
+      <span className={variant === 'social' ? 'sr-only' : 'text-xs font-semibold text-slate-600'} aria-label={`${count} ${count === 1 ? 'curtida' : 'curtidas'}`}>{count} {count === 1 ? 'curtida' : 'curtidas'}</span>
       {error && <p className="w-full text-xs text-rose-700" role="alert">{error}</p>}
     </div>
   )

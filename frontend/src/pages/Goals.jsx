@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { DashboardHeader } from '../components/DashboardHeader'
 import { GoalFilters } from '../components/GoalFilters'
+import { GoalInsights } from '../components/GoalInsights'
 import { ArrowIcon } from '../components/Navbar'
 import { apiRequest, hasSession, readApiError, SessionExpiredError } from '../lib/api'
-import { buildGoalFilterQuery, emptyGoalFilters } from '../lib/goalFilters'
+import { buildGoalFilterQuery } from '../lib/goalFilters'
 import { field, fieldLabel, formError, glass, kicker, pageWidth, primaryButton } from '../lib/ui'
 
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' })
+const ownGoalFilters = { description: '', name: '' }
 
 async function fetchGoalsPage(query = '') {
   const response = await apiRequest(`/goals${query}`)
@@ -15,7 +17,7 @@ async function fetchGoalsPage(query = '') {
   const data = await response.json()
   if (!Array.isArray(data.results)) throw new Error('A resposta das metas está incompleta.')
   if (data.results.some((goal) => !goal.id || !goal.name)) throw new Error('A resposta das metas está sem o identificador ou o nome de uma meta.')
-  return { results: data.results, count: data.count, next: data.next ? new URL(data.next, window.location.origin).search : null }
+  return { results: data.results, next: data.next ? new URL(data.next, window.location.origin).search : null }
 }
 
 export function VisibilitySwitch({ checked, onChange, disabled = false, description }) {
@@ -31,9 +33,8 @@ function GoalCard({ goal }) {
 export function Goals() {
   const navigate = useNavigate()
   const [goals, setGoals] = useState([])
-  const [filters, setFilters] = useState(emptyGoalFilters)
+  const [filters, setFilters] = useState(ownGoalFilters)
   const [filterQuery, setFilterQuery] = useState('')
-  const [totalGoals, setTotalGoals] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [nextPage, setNextPage] = useState(null)
@@ -63,7 +64,6 @@ export function Goals() {
       filterQueryRef.current = nextQuery
       loadingMoreRef.current = false
       setGoals([])
-      setTotalGoals(null)
       setNextPage(null)
       setLoading(true)
       setLoadingMore(false)
@@ -82,7 +82,6 @@ export function Goals() {
         const page = await fetchGoalsPage(filterQuery)
         if (active) {
           setGoals(page.results)
-          setTotalGoals(page.count)
           setNextPage(page.next)
         }
       } catch (caughtError) {
@@ -108,7 +107,6 @@ export function Goals() {
         const knownIds = new Set(current.map((goal) => goal.id))
         return [...current, ...page.results.filter((goal) => !knownIds.has(goal.id))]
       })
-      setTotalGoals(page.count)
       setNextPage(page.next)
     } catch (caughtError) {
       if (!mountedRef.current || filterQueryRef.current !== requestedFilter) return
@@ -141,17 +139,14 @@ export function Goals() {
     setFilters((current) => ({ ...current, [name]: value }))
   }
 
-  const completed = goals.filter((goal) => Number(goal.progress) === 100).length
-  const total = typeof totalGoals === 'number' ? totalGoals : goals.length
-
   return (
     <div className="min-h-screen pb-20">
       <DashboardHeader />
       <main className={`${pageWidth} pt-12`}>
         <div className="mb-9 flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-end"><div><span className={kicker}>MINHA JORNADA</span><h1 className="mt-3 text-5xl font-extrabold tracking-[-0.06em] text-emerald-950">Minhas <em className="font-serif font-normal text-emerald-600">metas.</em></h1><p className="mt-3 text-sm text-slate-500">Um lugar para acompanhar tudo o que você está construindo, passo a passo.</p></div><Link to="/metas/nova" className={`${primaryButton} w-full sm:w-auto`}>+ Nova meta</Link></div>
-        <div className={`${glass} mb-6 p-4 sm:p-5`}><GoalFilters filters={filters} onChange={updateFilters} /></div>
+        <GoalInsights /><div className={`${glass} mb-6 p-4 sm:p-5`}><GoalFilters filters={filters} onChange={updateFilters} showUser={false} /></div>
         {loading ? <div className={`${glass} grid min-h-64 place-items-center text-sm text-slate-500`} role="status">Carregando suas metas...</div> : error ? <div className={`${glass} flex min-h-64 flex-col items-center justify-center gap-4 p-8 text-sm text-rose-700`} role="alert"><p>{error}</p><button type="button" className={primaryButton} onClick={() => window.location.reload()}>Tentar novamente</button></div> : <>
-          {goals.length === 0 ? (filterQuery ? <div className={`${glass} flex min-h-72 flex-col items-center justify-center p-8 text-center`}><span className="text-5xl text-emerald-400">⌕</span><h2 className="mt-3 text-2xl font-extrabold text-emerald-950">Nenhuma meta encontrada.</h2><p className="mt-2 text-sm text-slate-500">Tente ajustar os filtros.</p></div> : <div className={`${glass} flex min-h-72 flex-col items-center justify-center p-8 text-center`}><span className="text-5xl text-emerald-400">✳</span><h2 className="mt-3 text-2xl font-extrabold text-emerald-950">O primeiro passo é seu.</h2><p className="mt-2 text-sm text-slate-500">Crie uma meta e transforme aquela ideia em uma jornada possível.</p><Link to="/metas/nova" className={`${primaryButton} mt-6`}>Criar minha primeira meta <ArrowIcon /></Link></div>) : <><div className="mb-6 flex flex-wrap gap-3 text-xs text-slate-600"><span className="rounded-full border border-white/80 bg-white/50 px-4 py-2 backdrop-blur-xl"><strong className="text-emerald-700">{total}</strong> {filterQuery ? (total === 1 ? 'meta encontrada' : 'metas encontradas') : (total === 1 ? 'meta criada' : 'metas criadas')}</span><span className="rounded-full border border-white/80 bg-white/50 px-4 py-2 backdrop-blur-xl"><strong className="text-emerald-700">{completed}</strong> {completed === 1 ? 'meta concluída carregada' : 'metas concluídas carregadas'}</span></div><div className="grid gap-5 md:grid-cols-2">{goals.map((goal) => <GoalCard key={goal.id} goal={goal} />)}</div></>}
+          {goals.length === 0 ? (filterQuery ? <div className={`${glass} flex min-h-72 flex-col items-center justify-center p-8 text-center`}><span className="text-5xl text-emerald-400">⌕</span><h2 className="mt-3 text-2xl font-extrabold text-emerald-950">Nenhuma meta encontrada.</h2><p className="mt-2 text-sm text-slate-500">Tente ajustar os filtros.</p></div> : <div className={`${glass} flex min-h-72 flex-col items-center justify-center p-8 text-center`}><span className="text-5xl text-emerald-400">✳</span><h2 className="mt-3 text-2xl font-extrabold text-emerald-950">O primeiro passo é seu.</h2><p className="mt-2 text-sm text-slate-500">Crie uma meta e transforme aquela ideia em uma jornada possível.</p><Link to="/metas/nova" className={`${primaryButton} mt-6`}>Criar minha primeira meta <ArrowIcon /></Link></div>) : <><div className="grid gap-5 md:grid-cols-2">{goals.map((goal) => <GoalCard key={goal.id} goal={goal} />)}</div></>}
           {nextPage && <div ref={sentinelRef} className="mt-8 flex flex-col items-center gap-3" aria-live="polite">{pageError && <p className={formError} role="alert">{pageError}</p>}<button type="button" className={primaryButton} onClick={loadMore} disabled={loadingMore}>{loadingMore ? 'Carregando mais metas...' : pageError ? 'Tentar novamente' : 'Carregar mais metas'}</button></div>}
         </>}
       </main>

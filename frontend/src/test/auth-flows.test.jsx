@@ -46,7 +46,7 @@ describe('login', () => {
     await browser.type(screen.getByLabelText('Nome de usuário'), 'ana')
     await browser.type(screen.getByLabelText('Senha'), 'senha123')
     await browser.click(screen.getByRole('button', { name: 'Entrar na minha conta' }))
-    expect(await screen.findByRole('heading', { name: 'Metas da comunidade' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Feed da comunidade' })).toBeInTheDocument()
     expect(localStorage.getItem('metas_refresh_token')).toBe('refresh')
   })
 
@@ -66,7 +66,7 @@ describe('login', () => {
     renderAt('/login')
     signedIn()
     window.dispatchEvent(new StorageEvent('storage', { key: 'metas_refresh_token', newValue: 'refresh-test', storageArea: localStorage }))
-    expect(await screen.findByRole('heading', { name: 'Metas da comunidade' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Feed da comunidade' })).toBeInTheDocument()
   })
 
   it('volta ao login quando outra aba encerra a sessão', async () => {
@@ -95,7 +95,7 @@ describe('cadastro', () => {
     renderAt('/cadastro')
     await fillRegistration(browser)
     await browser.click(screen.getByRole('button', { name: 'Criar minha conta' }))
-    expect(await screen.findByRole('heading', { name: 'Metas da comunidade' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Feed da comunidade' })).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 

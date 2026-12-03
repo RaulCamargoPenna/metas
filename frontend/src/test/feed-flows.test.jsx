@@ -1,9 +1,22 @@
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { json, mockFetch, renderAt, signedIn } from './helpers'
 
 const goal = { id: 'public-1', name: 'Correr 10 km', description: 'Treinar com a comunidade', owner: 'ana', image: '/media/ana.jpg', public: true, progress: 72, total_tasks: 2, total_likes: 3, already_liked: false, created_at: '2026-11-13T12:00:00Z' }
+
+describe('design system', () => {
+  it('abre a referência visual pela navegação e mostra os padrões sociais', async () => {
+    signedIn()
+    const fetchMock = mockFetch({})
+    renderAt('/design-system')
+    expect(screen.getByRole('heading', { name: /Uma comunidade feita de/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Publicações e conversa' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Estados e responsividade' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '← Voltar para o feed' })).toHaveAttribute('href', '/feed')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
 
 describe('feed de metas públicas', () => {
   it('exige login antes de consultar o feed', async () => {
@@ -33,7 +46,7 @@ describe('feed de metas públicas', () => {
     expect(screen.getByText('1 tarefa')).toBeInTheDocument()
     expect(screen.getAllByLabelText('3 curtidas')).toHaveLength(2)
     expect(screen.getAllByRole('link', { name: 'Ver meta' })[0]).toHaveAttribute('href', '/feed/public-1')
-    expect(screen.getAllByRole('link', { name: 'Comentar' })[0]).toHaveAttribute('href', '/feed/public-1#comments')
+    expect(screen.getAllByRole('button', { name: 'Comentar' })[0]).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getAllByRole('link', { name: 'Ver meta' })).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Carregar mais metas' })).not.toBeInTheDocument()
   })
@@ -144,6 +157,70 @@ describe('feed de metas públicas', () => {
     expect(await screen.findByRole('button', { name: 'Curtir meta' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByLabelText('3 curtidas')).toBeInTheDocument()
     expect(fetchMock.mock.calls.map(([input, options]) => `${options?.method || 'GET'} ${new URL(input, window.location.origin).pathname}`)).toContain('DELETE /api/v1/goals/public-1/like')
+  })
+
+  it('carrega comentários somente ao abrir a conversa do post escolhido e publica ali mesmo', async () => {
+    signedIn()
+    const browser = userEvent.setup()
+    const otherGoal = { ...goal, id: 'public-2', name: 'Ler 20 livros', owner: 'bruno' }
+    const fetchMock = mockFetch({
+      'GET /api/v1/feed': json({ results: [goal, otherGoal], next: null }),
+      'GET /api/v1/public/comment?goal=public-1': json({ results: [{ id: 'c1', goal: 'public-1', user: 'bia', comment: 'Boa sorte!', created_at: '2026-11-13T12:00:00Z' }], next: null }),
+      'POST /api/v1/public/comment': (options) => {
+        expect(JSON.parse(options.body)).toEqual({ goal: 'public-1', comment: 'Vamos juntos!' })
+        return json({ id: 'c2', goal: 'public-1', user: 'ana', comment: 'Vamos juntos!' }, 201)
+      },
+    })
+    renderAt('/feed')
+    await screen.findByRole('heading', { name: goal.name })
+    expect(fetchMock).toHaveBeenCalledOnce()
+    const post = screen.getByRole('article', { name: `Publicação de ana: ${goal.name}` })
+    await browser.click(within(post).getByRole('button', { name: 'Comentar' }))
+    expect(await within(post).findByText('Boa sorte!')).toBeInTheDocument()
+    expect(within(post).getByRole('button', { name: 'Comentar' })).toHaveAttribute('aria-expanded', 'true')
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('goal=public-2'))).toBe(false)
+    await browser.type(within(post).getByLabelText(`Escreva um comentário em ${goal.name}`), 'Vamos juntos!')
+    await browser.click(within(post).getByRole('button', { name: 'Publicar' }))
+    expect(await within(post).findByText('Vamos juntos!')).toBeInTheDocument()
+    expect(within(post).getByLabelText(`Escreva um comentário em ${goal.name}`)).toHaveValue('')
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    await browser.click(within(post).getByRole('button', { name: 'Comentar' }))
+    await browser.click(within(post).getByRole('button', { name: 'Comentar' }))
+    expect(within(post).getByText('Boa sorte!')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('oferece nova tentativa se a leitura de comentários falhar', async () => {
+    signedIn()
+    const browser = userEvent.setup()
+    let attempts = 0
+    mockFetch({
+      'GET /api/v1/feed': json({ results: [goal], next: null }),
+      'GET /api/v1/public/comment?goal=public-1': () => ++attempts === 1 ? json({ detail: 'Falha nos comentários.' }, 503) : json({ results: [], next: null }),
+    })
+    renderAt('/feed')
+    await browser.click(await screen.findByRole('button', { name: 'Comentar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Falha nos comentários.')
+    await browser.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    expect(await screen.findByText('Seja a primeira pessoa a comentar.')).toBeInTheDocument()
+    expect(attempts).toBe(2)
+  })
+
+  it('mantém o texto quando publicar um comentário no feed falha', async () => {
+    signedIn()
+    const browser = userEvent.setup()
+    mockFetch({
+      'GET /api/v1/feed': json({ results: [goal], next: null }),
+      'GET /api/v1/public/comment?goal=public-1': json({ results: [], next: null }),
+      'POST /api/v1/public/comment': json({ detail: 'Comentário recusado.' }, 400),
+    })
+    renderAt('/feed')
+    await browser.click(await screen.findByRole('button', { name: 'Comentar' }))
+    await screen.findByText('Seja a primeira pessoa a comentar.')
+    await browser.type(screen.getByLabelText(`Escreva um comentário em ${goal.name}`), 'Minha mensagem')
+    await browser.click(screen.getByRole('button', { name: 'Publicar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Comentário recusado.')
+    expect(screen.getByLabelText(`Escreva um comentário em ${goal.name}`)).toHaveValue('Minha mensagem')
   })
 
   it('permite remover imediatamente uma curtida já registrada no feed', async () => {

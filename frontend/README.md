@@ -1,6 +1,6 @@
 # Metas — frontend
 
-SPA em React, Vite e Tailwind CSS. O visual usa apenas utilitários Tailwind no JSX, com transparência, desfoque e reflexos para o efeito liquid glass. `src/global.css` contém somente o import do Tailwind e o tema da fonte. As rotas atuais são a landing page (`/`), cadastro (`/cadastro`), login (`/login`), perfil (`/perfil`), minhas metas (`/metas`), criação de meta (`/metas/nova`), detalhes e tarefas (`/metas/:goalId`), feed (`/feed`), detalhe público (`/feed/:goalId`), sobre (`/about`) e página 404.
+SPA em React, Vite e Tailwind CSS. O visual usa utilitários Tailwind no JSX, com transparência, desfoque e reflexos para o efeito liquid glass. `src/global.css` define fonte e cores do tema; `src/lib/ui.js` reúne estilos reutilizáveis de superfícies, campos, ações e feedback. A página `/design-system` documenta as decisões visuais e de interação para o frontend. As rotas incluem landing page (`/`), cadastro (`/cadastro`), login (`/login`), perfil (`/perfil`), minhas metas (`/metas`), criação de meta (`/metas/nova`), detalhes e tarefas (`/metas/:goalId`), feed (`/feed`), detalhe público (`/feed/:goalId`), sobre (`/about`) e página 404.
 
 ## Desenvolvimento
 
@@ -17,9 +17,15 @@ O cadastro envia `username`, `first_name`, `last_name`, `email` e `password` par
 
 A página de perfil usa `GET /api/v1/user` e `PATCH /api/v1/user` para consultar e editar nome de usuário, nome, sobrenome, e-mail, bio e imagem. A troca de senha usa `POST /api/v1/change/password`.
 
-O feed usa `GET /api/v1/feed` e o detalhe público usa `GET /api/v1/public/goal/:id`. Ambos mostram a foto do autor vinda em `image`, com iniciais como alternativa. Esses endpoints seguem a autenticação padrão da API, então as páginas exigem login.
+O feed usa `GET /api/v1/feed` e mostra publicações em uma coluna central, com ações no próprio post. Ao abrir a conversa, consulta `GET /api/v1/public/comment?goal=:id`; comentários novos são enviados por `POST /api/v1/public/comment` e aparecem no mesmo post. A conversa é carregada somente quando aberta, com nova tentativa em caso de erro. O detalhe público usa `GET /api/v1/public/goal/:id`. Ambos mostram a foto do autor vinda em `image`, com iniciais como alternativa. Esses endpoints seguem a autenticação padrão da API, então as páginas exigem login.
 
-As metas usam `GET/POST /api/v1/goals`. A página de detalhes consulta `GET /api/v1/goals/:id` e altera a visibilidade com `PATCH /api/v1/goals/:id`. Ela lista as tarefas do usuário por `GET /api/v1/tasks` e mostra apenas as da meta aberta. A criação de tarefas usa `POST /api/v1/tasks` com o ID da meta em `goal`; o botão de conclusão usa `PATCH /api/v1/tasks/:id`. As listagens percorrem as páginas retornadas pela API.
+## Design system
+
+Use `/design-system` como referência para cores, tipografia, superfícies, botões, campos, estados e anatomia das publicações. Os tokens de cor ficam em `src/global.css`; as classes compartilhadas em `src/lib/ui.js`. Em áreas sociais, mantenha posts em uma coluna de leitura, ações junto ao conteúdo e comentários no contexto da publicação. Em telas pequenas, o feed ocupa a largura disponível e oculta as barras laterais. Preserve foco visível, rótulos de campos e mensagens de carregamento e erro.
+
+As metas usam `GET/POST /api/v1/goals`. A página de detalhes consulta `GET /api/v1/goals/:id` e permite editar nome, descrição e visibilidade com `PATCH /api/v1/goals/:id`, além de excluir a meta. Ela lista as tarefas da meta aberta por `GET /api/v1/tasks?goal=:id`. A criação usa `POST /api/v1/tasks`; edição e conclusão usam `PATCH /api/v1/tasks/:id`; exclusão usa `DELETE /api/v1/tasks/:id`. As listagens percorrem as páginas retornadas pela API.
+
+Em **Minhas metas**, o painel expansível de análise consulta `GET /api/v1/ia/insights` quando aberto. O objeto em `detail` (ou `details`) contém `analise_progresso`, exibida como Markdown, e `metas_sugeridas`, apresentada em uma lista separada. HTML embutido é ignorado. A análise carregada permanece ao recolher e reabrir o painel; após erro, é possível repetir a chamada. Os filtros dessa página cobrem nome e descrição; o feed mantém também o filtro por usuário.
 
 ```bash
 npm run lint

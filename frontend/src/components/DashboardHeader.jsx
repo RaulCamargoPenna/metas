@@ -22,6 +22,7 @@ export function DashboardHeader() {
           <NavLink to="/feed" className={navClass}>Feed</NavLink>
           <NavLink to="/metas" end className={navClass}>Minhas metas</NavLink>
           <NavLink to="/perfil" className={navClass}>Meu perfil</NavLink>
+          <NavLink to="/design-system" className={navClass}>Design system</NavLink>
           <Link to="/" className="whitespace-nowrap text-slate-500 transition hover:text-emerald-800">Início</Link>
         </nav>
         <div className="order-2 flex items-center gap-2 sm:order-3"><NotificationBell /><button type="button" onClick={signOut} className="rounded-xl border border-white/80 bg-white/55 px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-white/80 hover:text-emerald-900">Sair</button></div>
