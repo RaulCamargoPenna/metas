@@ -13,6 +13,7 @@ dependencies = [
     "djangorestframework-simplejwt>=5.5.1",
     "hiredis>=3.5.0",
     "langchain>=1.5.2",
+    "langchain-community>=0.4.2",
     "langchain-openai>=1.8.5",
     "logtail-python>=0.5.3",
     "opentelemetry-distro>=0.66b2",

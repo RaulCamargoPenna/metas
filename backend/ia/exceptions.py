@@ -1,0 +1,2 @@
+class IACallProblemError(Exception):
+    pass

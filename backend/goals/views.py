@@ -211,4 +211,4 @@ class CommentsRetrieveUpdateDeleteView(generics.RetrieveUpdateDestroyAPIView):
     filterset_class = CommentsFilter
     
     def get_queryset(self):
-        return Comments.objects.filter(goal__public=True, user=self.request.user)
+        return Comments.objects.filter(goal__public=True, user=self.request.user).order_by('-created_at')
