@@ -166,7 +166,7 @@ LOGGING = {
 
 CACHES = {
     "default": {
-        "BACKEND": "django_prometheus.cache.backends.redis.RedisCache",
+        "BACKEND": "django_prometheus.cache.backends.redis.NativeRedisCache",
         "LOCATION": "redis://127.0.0.1:6379",
         "OPTIONS": {
             "db": '0',
