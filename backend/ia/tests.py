@@ -40,8 +40,8 @@ class IACallTest(TestCase):
                 {
                     "name": "InsightOutput",
                     "args": {
-                        "analise_progresso": "Você tem 1 meta concluída.",
-                        "metas_sugeridas": ["Meta A", "Meta B", "Meta C"]
+                        "progress_analyses": "You have 1 concluded goal.",
+                        "suggested_goals": ["Goal A", "Goal B", "Goal C"]
                     },
                     "id": "call_2"
                 }
@@ -53,6 +53,6 @@ class IACallTest(TestCase):
         content, status = self.call_instance.analize_user_goals(user_id=self.user.pk)
         
         self.assertEqual(status, 200)
-        self.assertIn('analise_progresso', content)
-        self.assertIn('metas_sugeridas', content)
+        self.assertIn('progress_analyses', content)
+        self.assertIn('suggested_goals', content)
         self.assertEqual(mock_invoke.call_count, 2) # This is because the agent calls the model twice, one to decide the tool and other to give the response.

@@ -3,6 +3,7 @@ from rest_framework.generics import ListAPIView
 from rest_framework.pagination import CursorPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from django.http import StreamingHttpResponse
 
 from goals.models import Goals
 from goals.services.goals_information import get_goals_information
@@ -75,3 +76,15 @@ class IAChatView(APIView):
         content, status = instance.ai_chat(user_id=request.user.pk, user_message=user_message)
                 
         return Response({"detail": content}, status=status)
+    
+class IAChatStream(APIView):
+    def post(self, request):
+        user_message = request.data.get("message")
+        
+        if not user_message:
+            return Response({'detail': 'Please, send a valid message'}, status=400)
+        
+        instance = IAAnalyzes()
+        stream = instance.ai_chat_stream(user_id=request.user.pk, user_message=user_message)
+
+        return StreamingHttpResponse(stream, content_type='application/x-ndjson')
