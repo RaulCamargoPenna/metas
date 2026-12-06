@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { AppRoutes } from './routes/AppRoutes'
 import { hasSession } from './lib/api'
+import { AIChat } from './components/AIChat'
 
 export function App() {
   const location = useLocation()
@@ -31,6 +32,7 @@ export function App() {
       <div className="pointer-events-none absolute -right-48 top-96 -z-10 h-[38rem] w-[38rem] rounded-full bg-violet-200/60 blur-[115px]" aria-hidden="true" />
       <div className="pointer-events-none absolute left-1/3 top-[85rem] -z-10 h-[32rem] w-[32rem] rounded-full bg-cyan-100/70 blur-[100px]" aria-hidden="true" />
       <AppRoutes />
+      {hasSession() && location.pathname !== '/login' && location.pathname !== '/cadastro' && <AIChat />}
     </div>
   )
 }
