@@ -193,7 +193,7 @@ class IAAnalyzes:
                     
             final_state = stream.output
             final_message = final_state["messages"][-1]
-            print(final_message)
+
             if not isinstance(final_message, AIMessage):
                 raise ValueError("The agent didn't respond correctly.")
 
