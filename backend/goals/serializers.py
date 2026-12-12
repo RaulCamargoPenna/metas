@@ -95,3 +95,12 @@ class CommentsSerializer(serializers.ModelSerializer):
     class Meta:
         model = Comments
         fields = '__all__'
+        
+    def validate_goal(self, goal):
+        if self.instance and goal != self.instance.goal:
+            raise serializers.ValidationError(
+                "Its not possible to move comments to other goal."
+            )
+        if not goal.public:
+            raise serializers.ValidationError("Public goal not found.")
+        return goal

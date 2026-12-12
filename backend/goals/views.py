@@ -70,6 +70,12 @@ class GoalsRetrieveUpdateDelete(generics.RetrieveUpdateDestroyAPIView):
             
         return response
     
+    def perform_destroy(self, instance):
+        is_public = instance.goal.public
+        instance.delete()
+        if is_public:
+            transaction.on_commit(invalidate_public_goals)
+    
 class TasksListCreateView(generics.ListCreateAPIView):
     serializer_class = TasksSerializer
     filterset_class = TasksFilter
@@ -197,14 +203,16 @@ class CommentsListCreateView(generics.ListCreateAPIView):
         if not query.exists():
             return Response({'detail': 'Public Goal not found'}, status=404)
         
-        instancia = query.first()
-        if instancia.user != request.user:
-            notify(
-                user_instance=instancia.user,
-                description=f'{request.user.username} commented your goal {instancia.name}'
-            )
+        response = super().create(request, *args, **kwargs)
+        if response.status_code == 201:
+            instancia = query.first()
+            if instancia.user != request.user:
+                notify(
+                    user_instance=instancia.user,
+                    description=f'{request.user.username} commented your goal {instancia.name}'
+                )
         
-        return super().create(request, *args, **kwargs)
+        return response
     
 class CommentsRetrieveUpdateDeleteView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = CommentsSerializer

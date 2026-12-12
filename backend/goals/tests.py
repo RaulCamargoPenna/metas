@@ -15,15 +15,15 @@ from django.core.cache import cache
 
 class UserGoalsTestCase(TestCase):
     
-    @classmethod
-    def setUpTestData(cls):
-        cls.user = CustomUser.objects.create(username='Test', password='1234')
-        cls.goal = Goals.objects.create(name='Meta teste', description='Meta teste', user=cls.user)
-        cls.task_goal = Tasks.objects.create(name='Tarefa', goal=cls.goal, description='teste')
+    def setUp(self):
+        cache.clear()
+        self.user = CustomUser.objects.create(username='Test', password='1234')
+        self.goal = Goals.objects.create(name='Meta teste', description='Meta teste', user=self.user)
+        self.task_goal = Tasks.objects.create(name='Tarefa', goal=self.goal, description='teste')
         
-        cls.user_2 = CustomUser.objects.create(username='Test-2', password='1234')
-        cls.goal_2 = Goals.objects.create(name='Meta teste', description='Meta teste', user=cls.user_2)
-        cls.task_goal_2 = Tasks.objects.create(name='Tarefa', goal=cls.goal_2, description='teste')
+        self.user_2 = CustomUser.objects.create(username='Test-2', password='1234')
+        self.goal_2 = Goals.objects.create(name='Meta teste', description='Meta teste', user=self.user_2)
+        self.task_goal_2 = Tasks.objects.create(name='Tarefa', goal=self.goal_2, description='teste')
         
     def test_relations(self):
         """
@@ -53,19 +53,19 @@ class UserGoalsTestCase(TestCase):
         
 class GoalsEndpointTest(APITestCase):
     
-    @classmethod
-    def setUpTestData(cls):
-        cls.user = CustomUser.objects.create(username='Test', password='1234')
-        cls.user.set_password('1234')
-        cls.user.save()
-        cls.goal = Goals.objects.create(name='Meta teste', description='Meta teste', user=cls.user, public=True)
-        cls.task_goal = Tasks.objects.create(name='Tarefa', goal=cls.goal, description='teste')
+    def setUp(self):
+        cache.clear()
+        self.user = CustomUser.objects.create(username='Test', password='1234')
+        self.user.set_password('1234')
+        self.user.save()
+        self.goal = Goals.objects.create(name='Meta teste', description='Meta teste', user=self.user, public=True)
+        self.task_goal = Tasks.objects.create(name='Tarefa', goal=self.goal, description='teste')
         
-        cls.user_2 = CustomUser.objects.create(username='Test-2', password='1234')
-        cls.user_2.set_password('1234')
-        cls.user_2.save()
-        cls.goal_2 = Goals.objects.create(name='Meta teste', description='Meta teste', user=cls.user_2, public=True)
-        cls.task_goal_2 = Tasks.objects.create(name='Tarefa', goal=cls.goal_2, description='teste')
+        self.user_2 = CustomUser.objects.create(username='Test-2', password='1234')
+        self.user_2.set_password('1234')
+        self.user_2.save()
+        self.goal_2 = Goals.objects.create(name='Meta teste', description='Meta teste', user=self.user_2, public=True)
+        self.task_goal_2 = Tasks.objects.create(name='Tarefa', goal=self.goal_2, description='teste')
     
     def test_create_goal(self):
         auth_url = reverse("accounts:token_obtain_pair")
@@ -238,14 +238,15 @@ class GoalsEndpointTest(APITestCase):
             self.assertEqual(item.get("total_likes"), 0)
         
 class GoalProgressTest(TestCase):
-    @classmethod
-    def setUpTestData(cls):
-        cls.user = CustomUser.objects.create(username='Test', password='1234')
-        cls.user.set_password('1234')
-        cls.user.save()
-        cls.goal = Goals.objects.create(name='Meta teste', description='Meta teste', user=cls.user)
-        cls.task_goal = Tasks.objects.create(name='Tarefa', goal=cls.goal, description='teste', completed=True)
-        cls.goal_2 = Goals.objects.create(name='Meta teste 2', description='Meta teste', user=cls.user)
+
+    def setUp(self):
+        cache.clear()
+        self.user = CustomUser.objects.create(username='Test', password='1234')
+        self.user.set_password('1234')
+        self.user.save()
+        self.goal = Goals.objects.create(name='Meta teste', description='Meta teste', user=self.user)
+        self.task_goal = Tasks.objects.create(name='Tarefa', goal=self.goal, description='teste', completed=True)
+        self.goal_2 = Goals.objects.create(name='Meta teste 2', description='Meta teste', user=self.user)
         
     def test_progress(self):
         serializer = GoalsSerializer
@@ -259,17 +260,17 @@ class GoalProgressTest(TestCase):
         
 class LikesCommentsEndpointTest(TestCase):
     
-    @classmethod
-    def setUpTestData(cls):
-        cls.user = CustomUser.objects.create(username='Test', password='1234')
-        cls.user.set_password('1234')
-        cls.user.save()
-        cls.goal = Goals.objects.create(name='Meta teste', description='Meta teste', user=cls.user, public=True)
-        cls.private_goal = Goals.objects.create(name='Meta teste 2', description='Meta teste 2', user=cls.user, public=False)
+    def setUp(self):
+        cache.clear()
+        self.user = CustomUser.objects.create(username='Test', password='1234')
+        self.user.set_password('1234')
+        self.user.save()
+        self.goal = Goals.objects.create(name='Meta teste', description='Meta teste', user=self.user, public=True)
+        self.private_goal = Goals.objects.create(name='Meta teste 2', description='Meta teste 2', user=self.user, public=False)
         
-        cls.user_2 = CustomUser.objects.create(username='Test-2', password='1234')
-        cls.user_2.set_password('1234')
-        cls.user_2.save()
+        self.user_2 = CustomUser.objects.create(username='Test-2', password='1234')
+        self.user_2.set_password('1234')
+        self.user_2.save()
     
     def test_like_goal(self):
         auth_url = reverse("accounts:token_obtain_pair")
