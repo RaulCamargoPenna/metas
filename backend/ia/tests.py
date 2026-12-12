@@ -14,8 +14,8 @@ class IACallTest(TestCase):
     
     def setUp(self):
         self.call_instance = IAAnalyzes()
-        self.user = CustomUser.objects.create(username='Test', password='1234')
-        self.user.set_password('1234')
+        self.user = CustomUser.objects.create(username='Test', password='M1234578@!')
+        self.user.set_password('M1234578@!')
         self.user.save()
         self.goal = Goals.objects.create(name='Meta teste', description='Meta teste', user=self.user)
         self.task_goal = Tasks.objects.create(name='Tarefa', goal=self.goal, description='teste', completed=True)

@@ -3,6 +3,7 @@ from rest_framework.generics import ListAPIView
 from rest_framework.pagination import CursorPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.throttling import ScopedRateThrottle
 from django.http import StreamingHttpResponse
 
 from goals.models import Goals
@@ -20,6 +21,8 @@ class ListOpenRouterFreeModels(APIView):
         return Response(results, status=status)
 
 class IAInsightsView(APIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'ia'
     
     def get(self, request):
 
@@ -45,26 +48,11 @@ class MessagesIAChat(ListAPIView):
     pagination_class = ChatCursorPagination
 
     def get_queryset(self):
-        return Conversation.objects.filter(user_id=self.request.user.pk) #.order_by('-created_at')
-    
-    # def get_last_message(self, last_message_id, queryset):
-    #     return queryset.get(id=last_message_id)
-    
-    # def get(self, request):
-    #     last_message_id = request.query_params.get("last_message_id")
-        
-    #     queryset = self.get_queryset()
-        
-    #     if last_message_id:
-    #         instance = self.get_last_message(last_message_id=last_message_id, queryset=queryset)
-    #         queryset = queryset.filter(created_at__lt=instance.created_at)
-            
-    #     results = self.serializer_class(queryset[:10], many=True)
-        
-    #     return Response({"messages": results.data[::-1]}, status=200)
-    
+        return Conversation.objects.filter(user_id=self.request.user.pk)
     
 class IAChatView(APIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'ia'
     
     def post(self, request):
         user_message = request.data.get("message")
@@ -78,6 +66,8 @@ class IAChatView(APIView):
         return Response({"detail": content}, status=status)
     
 class IAChatStream(APIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'ia'
     def post(self, request):
         user_message = request.data.get("message")
         

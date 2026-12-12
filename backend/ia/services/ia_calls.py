@@ -1,6 +1,8 @@
 import json
 import os
 
+import httpx
+import openai
 import requests
 from dotenv import load_dotenv
 from langchain.agents import create_agent
@@ -10,16 +12,23 @@ from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel, Field
 
-from ia.exceptions import IACallProblemError
 from ia.serializers import IAChatSerializer
 from ia.services.tools import (
+    UserContext,
     retrieve_chat_history,
     retrieve_comments_information,
     tool_goals_information,
-    UserContext
 )
 
 load_dotenv()
+
+def criar_llm():
+    return ChatOpenAI(
+        model="recursive/flint-v1.1:free",
+        api_key=os.getenv("OPEN_ROUTER_KEY"),
+        base_url="https://openrouter.ai/api/v1",
+        temperature=0.4,
+    )
 
 class InsightOutput(BaseModel):
     progress_analyses: str = Field(
@@ -36,12 +45,7 @@ class IAAnalyzes:
     
     def analize_user_goals(self, user_id):
         try:
-            llm = ChatOpenAI(
-                model="recursive/flint-v1.1:free",
-                api_key=os.getenv("OPEN_ROUTER_KEY"),
-                base_url="https://openrouter.ai/api/v1",
-                temperature=0.4,
-            )
+            llm = criar_llm()
             
             tools = [tool_goals_information]
             
@@ -70,9 +74,9 @@ class IAAnalyzes:
             content = structured_data.model_dump()
 
             status = 200
-        except IACallProblemError:
-            content = "Error calling OpenRouter API, try again later."
-            status = 400
+        except (openai.OpenAIError, httpx.HTTPError):
+            content = "Erro ao chamar a IA, tente novamente."
+            status = 502
 
         return content, status
     
@@ -84,12 +88,7 @@ class IAAnalyzes:
             serializer.is_valid(raise_exception=True)
             serializer.save()
             
-            llm = ChatOpenAI(
-                model="recursive/flint-v1.1:free",
-                api_key=os.getenv("OPEN_ROUTER_KEY"),
-                base_url="https://openrouter.ai/api/v1",
-                temperature=0.4,
-            )
+            llm = criar_llm()
             
             tools = [retrieve_chat_history, retrieve_comments_information, tool_goals_information]
             
@@ -128,7 +127,7 @@ class IAAnalyzes:
             serializer.save()
 
             status = 200
-        except IACallProblemError:
+        except (openai.OpenAIError, httpx.HTTPError):
             content = "Error calling OpenRouter API, try again later."
             status = 400
 
@@ -142,12 +141,7 @@ class IAAnalyzes:
             serializer.is_valid(raise_exception=True)
             serializer.save()
             
-            llm = ChatOpenAI(
-                model="recursive/flint-v1.1:free",
-                api_key=os.getenv("OPEN_ROUTER_KEY"),
-                base_url="https://openrouter.ai/api/v1",
-                temperature=0.4,
-            )
+            llm = criar_llm()
             
             tools = [retrieve_chat_history, retrieve_comments_information, tool_goals_information]
             
@@ -212,7 +206,7 @@ class IAAnalyzes:
             
             yield json.dumps({"type": "done", "detail": ai_message}) + "\n"
             
-        except IACallProblemError:
+        except (openai.OpenAIError, httpx.HTTPError):
             yield json.dumps({"type": "error", "detail": "Error calling OpenRouter API, try again later."}) + "\n"
     
 def list_free_models_openrouter():
@@ -222,8 +216,10 @@ def list_free_models_openrouter():
             params={"q": "free", "output_modalities": "text"},
             headers={
                 "Authorization": f"Bearer {os.getenv("OPEN_ROUTER_KEY")}"
-            }
+            },
+            timeout=10
         )
+        results.raise_for_status()
         modelos = {item.get("id"): {
             'name': item.get("name"),
             'description': item.get("description"),
@@ -234,7 +230,7 @@ def list_free_models_openrouter():
         results = modelos
         status = 200
 
-    except IACallProblemError:
+    except (requests.RequestException, KeyError, ValueError):
         results = {"erro": "Error calling OpenRouter API, try again later."}
         status = 400
             
