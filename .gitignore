@@ -1,12 +1,11 @@
 .venv
 *.sqlite3
-backend/.seed-credentials.txt
-backend/goals/management
+.seed-credentials.txt
 .env
 *.log
 media
 .node_modules
-__pycache__/
+__pycache__
 
 # Logs
 logs
