@@ -9,10 +9,10 @@ class AuthTestCases(APITestCase):
         
     def test_create_existent_username(self):
         
-        CustomUser.objects.create(username='Test12', password='1234')
+        CustomUser.objects.create(username='Test12', password='M1234578@!')
         
         url = reverse('accounts:register')
-        data={"username": 'Test12', 'password': '123'}
+        data={"username": 'Test12', 'password': 'M1234578@!'}
         
         response = self.client.post(url, data, format='json')
        
@@ -22,7 +22,7 @@ class AuthTestCases(APITestCase):
     def test_create_user(self):
         
         url = reverse('accounts:register')
-        data={"username": 'Test12', 'password': '123'}
+        data={"username": 'Test12', 'password': 'M1234578@!'}
         
         response = self.client.post(url, data, format='json')
        
@@ -30,12 +30,12 @@ class AuthTestCases(APITestCase):
         self.assertEqual(CustomUser.objects.count(), 1)
         
     def test_generate_tokens(self):
-        user = CustomUser.objects.create(username='Test12', password='1234')
-        user.set_password("1234")
+        user = CustomUser.objects.create(username='Test12', password='M1234578@!')
+        user.set_password("M1234578@!")
         user.save()
 
         url = reverse('accounts:token_obtain_pair')
-        data = {"username": 'Test12', 'password': '1234'}
+        data = {"username": 'Test12', 'password': 'M1234578@!'}
         
         response = self.client.post(url, data, format='json')
         
@@ -44,12 +44,12 @@ class AuthTestCases(APITestCase):
         self.assertContains(response, 'refresh')
         
     def test_generate_new_tokens(self):
-        user = CustomUser.objects.create(username='Test12', password='1234')
-        user.set_password("1234")
+        user = CustomUser.objects.create(username='Test12', password='M1234578@!')
+        user.set_password("M1234578@!")
         user.save()
 
         url = reverse('accounts:token_obtain_pair')
-        data = {"username": 'Test12', 'password': '1234'}
+        data = {"username": 'Test12', 'password': 'M1234578@!'}
         
         response = self.client.post(url, data, format='json')
         
@@ -62,19 +62,19 @@ class AuthTestCases(APITestCase):
 class NotificationsTest(APITestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.user = CustomUser.objects.create(username='Test', password='1234')
-        cls.user.set_password('1234')
+        cls.user = CustomUser.objects.create(username='Test', password='M1234578@!')
+        cls.user.set_password('M1234578@!')
         cls.user.save()
         cls.notification = Notifications.objects.create(description='teste', user=cls.user)
         
-        cls.user_2 = CustomUser.objects.create(username='Test-2', password='1234')
-        cls.user_2.set_password('1234')
+        cls.user_2 = CustomUser.objects.create(username='Test-2', password='M1234578@!')
+        cls.user_2.set_password('M1234578@!')
         cls.user_2.save()
         cls.notification_2 = Notifications.objects.create(description='teste', user=cls.user_2)
         
     def test_list_notifications(self):
         auth_url = reverse("accounts:token_obtain_pair")
-        login = self.client.post(auth_url, {'username': 'Test', 'password': '1234'})
+        login = self.client.post(auth_url, {'username': 'Test', 'password': 'M1234578@!'})
 
         url = reverse('accounts:notifications')
         response = self.client.get(
@@ -91,7 +91,7 @@ class NotificationsTest(APITestCase):
             
     def test_update_notifications(self):
         auth_url = reverse("accounts:token_obtain_pair")
-        login = self.client.post(auth_url, {'username': 'Test', 'password': '1234'})
+        login = self.client.post(auth_url, {'username': 'Test', 'password': 'M1234578@!'})
 
         url = reverse('accounts:notifications_update', kwargs={"pk": self.notification.pk})
         response = self.client.patch(

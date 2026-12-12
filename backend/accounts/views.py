@@ -3,6 +3,8 @@ from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework.throttling import ScopedRateThrottle
 
 from .filters import NotificationsFilter
 from .models import CustomUser, Notifications
@@ -13,6 +15,9 @@ from .serializers import (
     RegisterUserSerializer,
 )
 
+class LoginView(TokenObtainPairView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'login'
 
 class UserRegisterView(generics.CreateAPIView):
     queryset = CustomUser.objects.all()
