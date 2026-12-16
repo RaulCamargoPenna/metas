@@ -40,6 +40,8 @@ class TasksSerializer(serializers.ModelSerializer):
         model = Tasks
         
     def create(self, validated_data):
+        if validated_data.get('completed'):
+            validated_data['completed_at'] = timezone.now()
         return super().create(validated_data)
     
     def validate(self, attrs):

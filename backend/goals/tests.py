@@ -1,3 +1,4 @@
+import json
 import uuid
 
 from django.db import connection
@@ -236,6 +237,82 @@ class GoalsEndpointTest(APITestCase):
         for item in response.json().get("results"):
             self.assertEqual(item.get("public"), True)
             self.assertEqual(item.get("total_likes"), 0)
+
+    def test_update_goal_name_and_description(self):
+        auth_url = reverse('accounts:token_obtain_pair')
+        login = self.client.post(auth_url, {'username': 'Test', 'password': '1234'})
+        url = reverse('goals:goals_details', kwargs={'pk': self.goal.pk})
+
+        response = self.client.patch(
+            url,
+            {'name': 'Nova meta', 'description': 'Nova descrição'},
+            headers={'Authorization': f'Bearer {login.json().get("access")}'},
+            format='json'
+        )
+
+        self.goal.refresh_from_db()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.goal.name, 'Nova meta')
+        self.assertEqual(self.goal.description, 'Nova descrição')
+
+    def test_delete_own_goal_and_tasks(self):
+        auth_url = reverse('accounts:token_obtain_pair')
+        login = self.client.post(auth_url, {'username': 'Test', 'password': '1234'})
+        url = reverse('goals:goals_details', kwargs={'pk': self.goal.pk})
+
+        response = self.client.delete(
+            url,
+            headers={'Authorization': f'Bearer {login.json().get("access")}'},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Goals.objects.filter(pk=self.goal.pk).exists())
+        self.assertFalse(Tasks.objects.filter(pk=self.task_goal.pk).exists())
+        self.assertTrue(Goals.objects.filter(pk=self.goal_2.pk).exists())
+
+    def test_create_completed_task_sets_completed_at(self):
+        auth_url = reverse('accounts:token_obtain_pair')
+        login = self.client.post(auth_url, {'username': 'Test', 'password': '1234'})
+        url = reverse('goals:tasks')
+
+        response = self.client.post(
+            url,
+            {'name': 'Já concluída', 'description': 'Teste', 'goal': self.goal.pk, 'completed': True},
+            headers={'Authorization': f'Bearer {login.json().get("access")}'},
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(response.json().get('completed'))
+        self.assertIsNotNone(response.json().get('completed_at'))
+        self.assertIsNotNone(Tasks.objects.get(pk=response.json().get('id')).completed_at)
+
+    def test_delete_own_task(self):
+        auth_url = reverse('accounts:token_obtain_pair')
+        login = self.client.post(auth_url, {'username': 'Test', 'password': '1234'})
+        url = reverse('goals:tasks_details', kwargs={'pk': self.task_goal.pk})
+
+        response = self.client.delete(
+            url,
+            headers={'Authorization': f'Bearer {login.json().get("access")}'},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Tasks.objects.filter(pk=self.task_goal.pk).exists())
+        self.assertTrue(Tasks.objects.filter(pk=self.task_goal_2.pk).exists())
+
+    def test_cannot_edit_or_delete_other_users_task(self):
+        auth_url = reverse('accounts:token_obtain_pair')
+        login = self.client.post(auth_url, {'username': 'Test', 'password': '1234'})
+        url = reverse('goals:tasks_details', kwargs={'pk': self.task_goal_2.pk})
+        headers = {'Authorization': f'Bearer {login.json().get("access")}' }
+
+        patch_response = self.client.patch(url, {'name': 'Alterada'}, headers=headers, format='json')
+        delete_response = self.client.delete(url, headers=headers)
+
+        self.assertEqual(patch_response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(delete_response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(Tasks.objects.get(pk=self.task_goal_2.pk).name, 'Tarefa')
         
 class GoalProgressTest(TestCase):
 
@@ -374,6 +451,39 @@ class LikesCommentsEndpointTest(TestCase):
         )
 
         self.assertEqual(response.status_code, 204)
+
+    def test_comment_owner_can_edit_and_delete_comment(self):
+        comment = Comments.objects.create(user=self.user_2, goal=self.goal, comment='Primeiro texto')
+        login = self.client.post(reverse('accounts:token_obtain_pair'), {'username': 'Test-2', 'password': '1234'})
+        headers = {'Authorization': f'Bearer {login.json().get("access")}' }
+        url = reverse('goals:public_comment_details', kwargs={'pk': comment.pk})
+
+        patch_response = self.client.patch(
+            url, json.dumps({'comment': 'Texto editado'}),
+            headers=headers, content_type='application/json'
+        )
+        self.assertEqual(patch_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(Comments.objects.get(pk=comment.pk).comment, 'Texto editado')
+
+        delete_response = self.client.delete(url, headers=headers)
+        self.assertEqual(delete_response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Comments.objects.filter(pk=comment.pk).exists())
+
+    def test_other_user_cannot_edit_or_delete_comment(self):
+        comment = Comments.objects.create(user=self.user_2, goal=self.goal, comment='Texto privado do autor')
+        login = self.client.post(reverse('accounts:token_obtain_pair'), {'username': 'Test', 'password': '1234'})
+        headers = {'Authorization': f'Bearer {login.json().get("access")}' }
+        url = reverse('goals:public_comment_details', kwargs={'pk': comment.pk})
+
+        patch_response = self.client.patch(
+            url, json.dumps({'comment': 'Alterado'}),
+            headers=headers, content_type='application/json'
+        )
+        delete_response = self.client.delete(url, headers=headers)
+
+        self.assertEqual(patch_response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(delete_response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(Comments.objects.get(pk=comment.pk).comment, 'Texto privado do autor')
         
 class TestQuerys(APITestCase):
     def setUp(self):

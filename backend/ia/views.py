@@ -27,7 +27,10 @@ class IAInsightsView(APIView):
     def get(self, request):
 
         instance = IAAnalyzes()
-        content, status = instance.analize_user_goals(user_id=request.user.pk)
+        model = request.query_params.get("model")
+        if not model:
+            return Response({'detail': 'Please, select a valid model'}, status=400)
+        content, status = instance.analize_user_goals(user_id=request.user.pk, model=model)
                 
         return Response({"detail": content}, status=status)
     
@@ -56,12 +59,13 @@ class IAChatView(APIView):
     
     def post(self, request):
         user_message = request.data.get("message")
+        model = request.data.get("model")
         
         if not user_message:
             return Response({'detail': 'Please, send a valid message'}, status=400)
             
         instance = IAAnalyzes()
-        content, status = instance.ai_chat(user_id=request.user.pk, user_message=user_message)
+        content, status = instance.ai_chat(user_id=request.user.pk, user_message=user_message, model=model)
                 
         return Response({"detail": content}, status=status)
     
@@ -70,11 +74,12 @@ class IAChatStream(APIView):
     throttle_scope = 'ia'
     def post(self, request):
         user_message = request.data.get("message")
+        model = request.data.get("model")
         
         if not user_message:
             return Response({'detail': 'Please, send a valid message'}, status=400)
         
         instance = IAAnalyzes()
-        stream = instance.ai_chat_stream(user_id=request.user.pk, user_message=user_message)
+        stream = instance.ai_chat_stream(user_id=request.user.pk, user_message=user_message, model=model)
 
         return StreamingHttpResponse(stream, content_type='application/x-ndjson')

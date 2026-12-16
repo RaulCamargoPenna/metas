@@ -71,7 +71,7 @@ class GoalsRetrieveUpdateDelete(generics.RetrieveUpdateDestroyAPIView):
         return response
     
     def perform_destroy(self, instance):
-        is_public = instance.goal.public
+        is_public = instance.public
         instance.delete()
         if is_public:
             transaction.on_commit(invalidate_public_goals)

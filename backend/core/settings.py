@@ -66,6 +66,14 @@ WSGI_APPLICATION = 'core.wsgi.application'
 
 DATABASES = {
     'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'metas',
+        'USER': 'postgres',
+        'PASSWORD': 'postgres',
+        'HOST': 'db',
+        'PORT': '5432',
+    },
+    'def': {
         'ENGINE': 'django_prometheus.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
     }
@@ -115,6 +123,10 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = 'static/'
+STATICFILES_DIRS = [
+    os.path.join(BASE_DIR, 'static'),
+]
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
@@ -140,15 +152,15 @@ LOGGING = {
             "level": os.getenv("LOGGING_LEVEL"),
             "formatter": "simple",
         },
-        # 'logtail': {
-        #     'class': 'logtail.LogtailHandler',
-        #     'source_token': os.getenv("TOKEN_BETTER_STACK"),
-        #     'host': os.getenv("INGESTING_HOST"),
-        # },
+        'logtail': {
+            'class': 'logtail.LogtailHandler',
+            'source_token': os.getenv("TOKEN_BETTER_STACK"),
+            'host': os.getenv("INGESTING_HOST"),
+        },
     },
     "loggers": {
         "": {
-            "handlers": ["file", "console"], #, "logtail"],
+            "handlers": ["file", "console", "logtail"],
             "level": os.getenv("LOGGING_LEVEL"),
             "propagate": True,
         },
@@ -168,7 +180,7 @@ LOGGING = {
 CACHES = {
     "default": {
         "BACKEND": "django_prometheus.cache.backends.redis.NativeRedisCache",
-        "LOCATION": "redis://127.0.0.1:6379",
+        "LOCATION": "redis://redis:6379",
         "OPTIONS": {
             "db": '0',
             "pool_class": "redis.BlockingConnectionPool",
