@@ -3,4 +3,4 @@
       metrics_path: '/api/v1/metrics'
       scrape_interval: 15s
       static_configs:
-        - targets: ['host.docker.internal:8000']
+        - targets: ['backend:8000']

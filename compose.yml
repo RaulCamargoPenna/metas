@@ -1,4 +1,51 @@
 services:
+  db:
+    image: postgres:15
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=metas
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d metas"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:alpine3.22
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  backend:
+    build: ./backend
+    restart: always
+    env_file:
+      - ./.env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/backend
+      - /backend/.venv
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  frontend:
+    build: ./frontend
+    ports:
+      - '5173:5173'
+    volumes:
+      - ./frontend:/frontend
+      - /frontend/node_modules
+
   prometheus:
     image: prom/prometheus:v3.16.0-distroless
     ports:
@@ -20,10 +67,12 @@ services:
       - "4317:4317"
     volumes:
       - './tempo.yml:/etc/tempo.yml:ro'
-      - 'tempo-data:/data/tempo'
+      - 'tempo-data:/var/tempo'
     command: "-config.file=/etc/tempo.yml"
 
 volumes:
   prometheus-data:
   grafana-data:
   tempo-data:
+  postgres_data:
+  redis_data:
