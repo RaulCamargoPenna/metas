@@ -15,9 +15,7 @@ jobs:
         working-directory: backend
     env:
       DJANGO_SETTINGS_MODULE: core.settings_test
-      SECRET_KEY: ci-only-secret-key-with-enough-characters-for-django-checks-2026
       DEBUG: 'False'
-      OPEN_ROUTER_KEY: ci-only-placeholder
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v7
