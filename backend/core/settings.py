@@ -142,14 +142,14 @@ LOGGING = {
     "disable_existing_loggers": False,
     "handlers": {
         "file": {
-            "level": os.getenv("LOGGING_LEVEL"),
+            "level": os.getenv("LOGGING_LEVEL", "WARNING"),
             "class": "logging.FileHandler",
             "filename": os.path.join(BASE_DIR, os.getenv('LOGGING_FILE')),
             "formatter": "verbose"
         },
         "console": {
             "class": "logging.StreamHandler",
-            "level": os.getenv("LOGGING_LEVEL"),
+            "level": os.getenv("LOGGING_LEVEL", "WARNING"),
             "formatter": "simple",
         },
         'logtail': {
