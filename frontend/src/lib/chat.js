@@ -10,8 +10,8 @@ export async function fetchChatPage(cursor = '') {
   return { messages: data.messages, next }
 }
 
-export async function streamChat(message, onEvent) {
-  const response = await apiRequest('/chat/ia/stream', { method: 'POST', body: { message } })
+export async function streamChat(message, model, onEvent) {
+  const response = await apiRequest('/chat/ia/stream', { method: 'POST', body: { message, model } })
   if (!response.ok) throw new Error(await readApiError(response, 'Não foi possível enviar a mensagem.'))
   if (!response.body) throw new Error('O servidor não iniciou a resposta em tempo real.')
 

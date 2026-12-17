@@ -1,0 +1,3 @@
+export function AIModelSelect({ id, models, value, onChange, disabled = false }) {
+  return <div className="min-w-0"><label htmlFor={id} className="mb-1 block text-[11px] font-bold text-emerald-950">Modelo de IA</label><select id={id} value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled || models.length === 0} className="w-full min-w-0 rounded-xl border border-emerald-900/10 bg-white/85 px-3 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500 disabled:opacity-60">{models.length === 0 && <option value="">Selecione um modelo</option>}{models.map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}</select></div>
+}

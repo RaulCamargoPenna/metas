@@ -1,31 +1,31 @@
-# Metas — frontend
+# metas frontend
 
-SPA em React, Vite e Tailwind CSS. O visual usa utilitários Tailwind no JSX, com transparência, desfoque e reflexos para o efeito liquid glass. `src/global.css` define fonte e cores do tema; `src/lib/ui.js` reúne estilos reutilizáveis de superfícies, campos, ações e feedback. A página `/design-system` documenta as decisões visuais e de interação para o frontend. As rotas incluem landing page (`/`), cadastro (`/cadastro`), login (`/login`), perfil (`/perfil`), minhas metas (`/metas`), criação de meta (`/metas/nova`), detalhes e tarefas (`/metas/:goalId`), feed (`/feed`), detalhe público (`/feed/:goalId`), sobre (`/about`) e página 404.
+This is a single-page application built with React, Vite, and Tailwind CSS. The interface uses Tailwind utilities in JSX, along with transparency, blur, and reflections for its liquid glass appearance. `src/global.css` defines the theme fonts and colors; `src/lib/ui.js` contains reusable styles for surfaces, fields, actions, and feedback. The `/design-system` page documents the frontend's visual and interaction patterns. Routes include the landing page (`/`), registration (`/cadastro`), login (`/login`), profile (`/perfil`), personal goals (`/metas`), goal creation (`/metas/nova`), goal details and tasks (`/metas/:goalId`), feed (`/feed`), public goal details (`/feed/:goalId`), about page (`/about`), and a 404 page.
 
-## Desenvolvimento
+## Development
 
 ```bash
 npm install
 npm run dev
 ```
 
-O Vite encaminha `/api` e `/media` para `http://127.0.0.1:8000` durante o desenvolvimento. Inicie o backend separadamente nessa porta para usar o login e carregar imagens. `VITE_API_URL` é opcional: sem ela, o frontend usa `/api/v1`. Veja `.env.example` e defina a variável em `.env.local` apenas se a API estiver em outra base. Nesse caso, o backend precisa permitir a origem do frontend.
+Vite proxies `/api` and `/media` to `http://backend:8000`, the backend service name in Docker Compose. The recommended way to run the full application is `docker compose up --build` from the repository root. If you run Vite directly on the host, configure the proxy target in `vite.config.js` for a backend address reachable from the host. `VITE_API_URL` is optional; without it, the frontend uses `/api/v1`. See `.env.example` and set the variable in `.env.local` only if the API uses a different base URL. For a cross-origin API, the backend must allow the frontend's origin.
 
-O login envia `username` e `password` para `/api/v1/token`. Os tokens ficam em `localStorage` para manter a sessão ao abrir outra aba ou página na mesma origem, e o acesso é renovado por `/api/v1/token/refresh` quando necessário. Abas já abertas reagem ao login e ao logout. Sessões antigas em `sessionStorage` são migradas automaticamente. Sair da conta remove os tokens. Após entrar, o usuário vai para `/perfil`.
+Login sends `username` and `password` to `/api/v1/token`. Tokens are stored in `localStorage` to preserve the session across tabs and page loads, and access tokens are refreshed through `/api/v1/token/refresh` when needed. Open tabs respond to login and logout changes. Older sessions in `sessionStorage` are migrated automatically. Logging out removes the tokens. After login, the user goes to `/perfil`.
 
-O cadastro envia `username`, `first_name`, `last_name`, `email` e `password` para `POST /api/v1/register`. Depois de criar a conta, o frontend tenta entrar automaticamente; se o login não estiver disponível, encaminha a pessoa para `/login` com uma confirmação do cadastro.
+Registration sends `username`, `first_name`, `last_name`, `email`, and `password` to `POST /api/v1/register`. After creating the account, the frontend attempts to log in automatically. If login is unavailable, it redirects to `/login` with a registration confirmation.
 
-A página de perfil usa `GET /api/v1/user` e `PATCH /api/v1/user` para consultar e editar nome de usuário, nome, sobrenome, e-mail, bio e imagem. A troca de senha usa `POST /api/v1/change/password`.
+The profile page uses `GET /api/v1/user` and `PATCH /api/v1/user` to read and edit the username, first name, last name, email, bio, and image. Password changes use `POST /api/v1/change/password`.
 
-O feed usa `GET /api/v1/feed` e mostra publicações em uma coluna central, com ações no próprio post. Ao abrir a conversa, consulta `GET /api/v1/public/comment?goal=:id`; comentários novos são enviados por `POST /api/v1/public/comment` e aparecem no mesmo post. A conversa é carregada somente quando aberta, com nova tentativa em caso de erro. O detalhe público usa `GET /api/v1/public/goal/:id`. Ambos mostram a foto do autor vinda em `image`, com iniciais como alternativa. Esses endpoints seguem a autenticação padrão da API, então as páginas exigem login.
+The feed uses `GET /api/v1/feed` and shows posts in a central column with actions directly on each post. Opening a comment thread calls `GET /api/v1/public/comment?goal=:id`; new comments are sent through `POST /api/v1/public/comment` and appear on the same post. Comments load only when the thread opens, with a retry option after an error. Public goal details use `GET /api/v1/public/goal/:id`. Both views display the author's image when available and initials otherwise. These API endpoints require authentication, so the pages require login.
 
 ## Design system
 
-Use `/design-system` como referência para cores, tipografia, superfícies, botões, campos, estados e anatomia das publicações. Os tokens de cor ficam em `src/global.css`; as classes compartilhadas em `src/lib/ui.js`. Em áreas sociais, mantenha posts em uma coluna de leitura, ações junto ao conteúdo e comentários no contexto da publicação. Em telas pequenas, o feed ocupa a largura disponível e oculta as barras laterais. Preserve foco visível, rótulos de campos e mensagens de carregamento e erro.
+Use `/design-system` as the reference for colors, typography, surfaces, buttons, fields, states, and post layout. Color tokens are in `src/global.css`, and shared classes are in `src/lib/ui.js`. Social views keep posts in a single reading column, actions beside the content, and comments within each post. On small screens, the feed uses the available width and hides the sidebars. Keep visible focus styles, field labels, and loading and error messages.
 
-As metas usam `GET/POST /api/v1/goals`. A página de detalhes consulta `GET /api/v1/goals/:id` e permite editar nome, descrição e visibilidade com `PATCH /api/v1/goals/:id`, além de excluir a meta. Ela lista as tarefas da meta aberta por `GET /api/v1/tasks?goal=:id`. A criação usa `POST /api/v1/tasks`; edição e conclusão usam `PATCH /api/v1/tasks/:id`; exclusão usa `DELETE /api/v1/tasks/:id`. As listagens percorrem as páginas retornadas pela API.
+Goals use `GET/POST /api/v1/goals`. The details page calls `GET /api/v1/goals/:id` and supports editing the name, description, and visibility through `PATCH /api/v1/goals/:id`, as well as deleting the goal. It lists the goal's tasks through `GET /api/v1/tasks?goal=:id`. Task creation uses `POST /api/v1/tasks`; editing and completion use `PATCH /api/v1/tasks/:id`; deletion uses `DELETE /api/v1/tasks/:id`. Lists follow the pagination links returned by the API.
 
-Em **Minhas metas**, o painel expansível de análise consulta `GET /api/v1/ia/insights` quando aberto. O objeto em `detail` (ou `details`) contém `analise_progresso`, exibida como Markdown, e `metas_sugeridas`, apresentada em uma lista separada. HTML embutido é ignorado. A análise carregada permanece ao recolher e reabrir o painel; após erro, é possível repetir a chamada. Os filtros dessa página cobrem nome e descrição; o feed mantém também o filtro por usuário.
+On **My Goals**, the expandable insights panel calls `GET /api/v1/ia/insights?model=:id` when opened. The object in `detail` (or `details`) contains `progress_analyses`, displayed as Markdown, and `suggested_goals`, displayed as a separate list. The component also accepts the older `analise_progresso` and `metas_sugeridas` keys. Embedded HTML is ignored. The loaded analysis remains available when the panel is closed and reopened; a failed request can be retried. This page filters goals by name and description, while the feed also supports filtering by user.
 
 ```bash
 npm run lint
@@ -33,4 +33,4 @@ npm run build
 npm test
 ```
 
-Os testes usam Vitest, Testing Library e jsdom. Eles simulam as respostas da API para verificar as rotas públicas, cadastro e login, persistência da sessão entre abas, edição do perfil, foto, troca de senha, listagem e criação de metas, visibilidade pública, tarefas, progresso e erros devolvidos pelo servidor. Use `npm run test:watch` durante o desenvolvimento.
+Tests use Vitest, Testing Library, and jsdom. They mock API responses to cover public routes, registration and login, session persistence across tabs, profile editing, images, password changes, goal listing and creation, public visibility, tasks, progress, and server errors. Use `npm run test:watch` during development.

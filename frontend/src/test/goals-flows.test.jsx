@@ -132,15 +132,17 @@ describe('minhas metas', () => {
     const browser = userEvent.setup()
     const fetchMock = mockFetch({
       'GET /api/v1/goals': json({ results: [listedGoal], next: null }),
-      'GET /api/v1/ia/insights': json({ detail: {
-        analise_progresso: '## Seu progresso\n\nVocê concluiu **2 tarefas**.\n\n- Continue treinando\n- Descanse bem\n\n| Meta | Status |\n| --- | --- |\n| Correr | Em andamento |\n\n<script>alert(1)</script>',
-        metas_sugeridas: ['Caminhar duas vezes por semana', '**Alongar** após o treino', 'Participar de uma corrida'],
+      'GET /api/v1/ia/models': json({ 'modelo/gratis:free': { name: 'Modelo grátis' } }),
+      'GET /api/v1/ia/insights?model=modelo%2Fgratis%3Afree': json({ detail: {
+        progress_analyses: '## Seu progresso\n\nVocê concluiu **2 tarefas**.\n\n- Continue treinando\n- Descanse bem\n\n| Meta | Status |\n| --- | --- |\n| Correr | Em andamento |\n\n<script>alert(1)</script>',
+        suggested_goals: ['Caminhar duas vezes por semana', '**Alongar** após o treino', 'Participar de uma corrida'],
       } }),
     })
     renderAt('/metas')
     await screen.findByRole('heading', { name: 'Correr 10 km' })
     expect(fetchMock).toHaveBeenCalledOnce()
     await browser.click(screen.getByRole('button', { name: /Ver análise/ }))
+    expect(await screen.findByRole('combobox', { name: 'Modelo de IA' })).toHaveValue('modelo/gratis:free')
     expect(await screen.findByRole('heading', { name: 'Seu progresso' }, { timeout: 10000 })).toBeInTheDocument()
     expect(screen.getByText('2 tarefas', { selector: 'strong' })).toBeInTheDocument()
     expect(screen.getByText('Continue treinando').closest('li')).toBeInTheDocument()
@@ -150,12 +152,12 @@ describe('minhas metas', () => {
     expect(screen.getByText('Alongar', { selector: 'strong' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Atualizar análise' })).not.toBeInTheDocument()
     expect(document.querySelector('script')).toBeNull()
-    expect(fetchMock.mock.calls.map(([input]) => new URL(input, window.location.origin).pathname)).toContain('/api/v1/ia/insights')
+    expect(fetchMock.mock.calls.map(([input]) => new URL(input, window.location.origin).searchParams.get('model'))).toContain('modelo/gratis:free')
     await browser.click(screen.getByRole('button', { name: /Recolher análise/ }))
     expect(screen.queryByRole('heading', { name: 'Seu progresso' })).not.toBeInTheDocument()
     await browser.click(screen.getByRole('button', { name: /Ver análise/ }))
     expect(screen.getByRole('heading', { name: 'Seu progresso' })).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
   }, 15000)
 
   it('mostra erro na análise e permite tentar novamente', async () => {
@@ -164,7 +166,8 @@ describe('minhas metas', () => {
     let attempts = 0
     mockFetch({
       'GET /api/v1/goals': json({ results: [], next: null }),
-      'GET /api/v1/ia/insights': () => ++attempts === 1 ? json({ detail: 'Serviço indisponível.' }, 503) : json({ details: JSON.stringify({ analise_progresso: '### Próximos passos\n\nSiga em frente.', metas_sugeridas: ['Ler mais', 'Treinar mais', 'Descansar melhor'] }) }),
+      'GET /api/v1/ia/models': json({ 'modelo/gratis:free': { name: 'Modelo grátis' } }),
+      'GET /api/v1/ia/insights?model=modelo%2Fgratis%3Afree': () => ++attempts === 1 ? json({ detail: 'Serviço indisponível.' }, 503) : json({ details: JSON.stringify({ analise_progresso: '### Próximos passos\n\nSiga em frente.', metas_sugeridas: ['Ler mais', 'Treinar mais', 'Descansar melhor'] }) }),
     })
     renderAt('/metas')
     await browser.click(screen.getByRole('button', { name: /Ver análise/ }))
@@ -173,6 +176,24 @@ describe('minhas metas', () => {
     expect(await screen.findByRole('heading', { name: 'Próximos passos' })).toBeInTheDocument()
     expect(screen.getByText('Descansar melhor')).toBeInTheDocument()
     expect(attempts).toBe(2)
+  })
+
+  it('gera a análise com o modelo escolhido', async () => {
+    signedIn()
+    const browser = userEvent.setup()
+    const fetchMock = mockFetch({
+      'GET /api/v1/goals': json({ results: [], next: null }),
+      'GET /api/v1/ia/models': json({ 'modelo/a:free': { name: 'Modelo A' }, 'modelo/b:free': { name: 'Modelo B' } }),
+      'GET /api/v1/ia/insights?model=modelo%2Fa%3Afree': json({ detail: { progress_analyses: 'Análise A', suggested_goals: [] } }),
+      'GET /api/v1/ia/insights?model=modelo%2Fb%3Afree': json({ detail: { progress_analyses: 'Análise B', suggested_goals: [] } }),
+    })
+    renderAt('/metas')
+    await browser.click(screen.getByRole('button', { name: /Ver análise/ }))
+    expect(await screen.findByText('Análise A')).toBeInTheDocument()
+    await browser.selectOptions(screen.getByRole('combobox', { name: 'Modelo de IA' }), 'modelo/b:free')
+    expect(await screen.findByText('Análise B')).toBeInTheDocument()
+    expect(screen.queryByText('Análise A')).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.map(([input]) => new URL(input, window.location.origin).searchParams.get('model'))).toEqual([null, null, 'modelo/a:free', 'modelo/b:free'])
   })
 
   it('cria uma meta pública e abre sua página de tarefas', async () => {
