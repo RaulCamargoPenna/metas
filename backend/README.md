@@ -1,17 +1,17 @@
-# Dados para testes de performance
+# Performance test data
 
-Com o ambiente do backend configurado e as migrações aplicadas, execute:
+After configuring the backend and applying migrations, run:
 
 ```powershell
 uv run python manage.py seed_performance
 ```
 
-O comando cria, por padrão, 50 contas (`perf_0001` a `perf_0050`), 1.000 metas, 8.000 tarefas e 6.000 curtidas em metas públicas. Ele usa dados variados e uma semente fixa para que novas execuções mantenham a mesma carga. As credenciais geradas ficam em `backend/.seed-credentials.txt`, ignorado pelo Git. As contas e metas já existentes fora do prefixo da carga são preservadas.
+By default, this command creates 50 accounts (`perf_0001` through `perf_0050`), 1,000 goals, 8,000 tasks, and 6,000 likes on public goals. It uses varied data and a fixed random seed so subsequent runs keep the same workload. Generated credentials are stored in `backend/.seed-credentials.txt`, which is ignored by Git. Existing accounts and goals outside the seed prefix are preserved.
 
-É possível ajustar o volume com `--users`, `--goals-per-user`, `--tasks-per-goal`, `--likes` e `--prefix`. Exemplo:
+You can adjust the workload with `--users`, `--goals-per-user`, `--tasks-per-goal`, `--likes`, and `--prefix`. For example:
 
 ```powershell
 uv run python manage.py seed_performance --users 100 --goals-per-user 30 --tasks-per-goal 10 --likes 15000 --prefix perf2
 ```
 
-As curtidas das contas de carga nas metas de carga são sincronizadas com a quantidade solicitada a cada execução. Use contas e prefixos de carga somente para testes. O comando utiliza a biblioteca padrão do Python; Faker não é necessário.
+Likes from seeded accounts on seeded goals are synchronized to the requested count on every run. Use seeded accounts and prefixes for testing only. The command uses the Python standard library; Faker is not required.
