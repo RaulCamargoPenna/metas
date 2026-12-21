@@ -56,7 +56,7 @@ jobs:
           printf 'ci-placeholder-not-a-secret\n' > secrets/postgres_password
           chmod 600 .env.production secrets/postgres_password
           bash -n scripts/deploy.sh
-          docker compose --env-file .env.production -f compose.prod.yml config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); assert all("ports" not in service for service in c["services"].values())'
+          docker compose --env-file .env.production -f compose.prod.yml config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); assert all("ports" not in service for service in c["services"].values()); assert c["services"]["backend"]["environment"]["DJANGO_SETTINGS_MODULE"] == "core.settings"'
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'

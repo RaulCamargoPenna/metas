@@ -38,6 +38,7 @@ services:
     env_file: .env.production
     environment:
       DJANGO_PRODUCTION: 'true'
+      DJANGO_SETTINGS_MODULE: core.settings
       DEBUG: 'False'
       POSTGRES_HOST: db
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
