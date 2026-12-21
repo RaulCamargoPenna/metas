@@ -58,6 +58,12 @@ class ProductionObservabilityTests(unittest.TestCase):
         self.assertIn("-f compose.observability.yml", script)
         self.assertIn("for service in backend frontend prometheus tempo grafana", script)
         self.assertIn("up -d --no-deps prometheus tempo grafana", script)
+        self.assertIn("chmod 755 grafana grafana/provisioning grafana/provisioning/datasources", script)
+        self.assertIn("chmod 644 prometheus.production.yml tempo.yml grafana/provisioning/datasources/observability.yml", script)
+
+    def test_poller_executes_tested_checkout_script(self):
+        script = (ROOT / "scripts/deploy-after-ci.sh").read_text()
+        self.assertLess(script.index('git switch --detach "$sha"'), script.index('bash scripts/deploy.sh "$sha"'))
 
     def test_gunicorn_instrumented_in_worker(self):
         config = (ROOT / "backend/gunicorn.conf.py").read_text()

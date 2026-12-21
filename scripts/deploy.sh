@@ -22,6 +22,10 @@ actual=$(git rev-parse refs/remotes/origin/master)
 git cat-file -e "$expected^{commit}"
 
 git switch --detach "$expected"
+# systemd's restrictive umask makes newly checked-out tracked files 0600/0700.
+# These public configuration files must be readable by non-root monitoring UIDs.
+chmod 755 grafana grafana/provisioning grafana/provisioning/datasources
+chmod 644 prometheus.production.yml tempo.yml grafana/provisioning/datasources/observability.yml
 compose=(docker compose --env-file .env.production -f compose.prod.yml -f compose.observability.yml)
 "${compose[@]}" config -q
 
