@@ -2,6 +2,11 @@
 *.sqlite3
 .seed-credentials.txt
 .env
+.env.production
+secrets/
+.deploy.lock
+.release
+.release.tmp
 *.log
 media
 .node_modules

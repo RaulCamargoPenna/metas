@@ -42,3 +42,42 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  production-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate Compose and deployment script
+        run: |
+          set -euo pipefail
+          trap 'rm -f .env.production secrets/postgres_password' EXIT
+          cp .env.production.example .env.production
+          mkdir -p secrets
+          printf 'ci-placeholder-not-a-secret\n' > secrets/postgres_password
+          chmod 600 .env.production secrets/postgres_password
+          bash -n scripts/deploy.sh
+          docker compose --env-file .env.production -f compose.prod.yml config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); assert all("ports" not in service for service in c["services"].values())'
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [backend, frontend, production-config]
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: metas-production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy CI-tested SHA over SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$VPS_HOST" && test -n "$VPS_USER" && test -n "$VPS_SSH_KEY" && test -n "$VPS_KNOWN_HOSTS"
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -i ~/.ssh/id_ed25519 "${VPS_USER}@${VPS_HOST}" "cd /opt/projetos/metas && bash scripts/deploy.sh '${GITHUB_SHA}'"

@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Run on the VPS only after the GitHub Actions test jobs pass.
+set -Eeuo pipefail
+cd /opt/projetos/metas
+
+expected=${1:?expected CI commit SHA required}
+[[ $expected =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected a 40-character commit SHA' >&2; exit 2; }
+exec 9>.deploy.lock
+flock -n 9 || { echo 'Another deployment is in progress' >&2; exit 1; }
+
+for file in .env.production secrets/postgres_password; do
+  [[ -s $file ]] || { echo "Missing required $file" >&2; exit 1; }
+done
+for file in .env.production secrets/postgres_password; do
+  [[ $(stat -c '%a' "$file") == 600 ]] || { echo "$file must be chmod 600" >&2; exit 1; }
+done
+[[ -z $(git status --porcelain --untracked-files=normal) ]] || { echo 'Working tree must be clean' >&2; exit 1; }
+
+git fetch --no-tags origin +refs/heads/master:refs/remotes/origin/master
+actual=$(git rev-parse refs/remotes/origin/master)
+[[ $expected == "$actual" ]] || { echo 'CI SHA is not current remote master; refusing stale release' >&2; exit 1; }
+git cat-file -e "$expected^{commit}"
+
+git switch --detach "$expected"
+compose=(docker compose --env-file .env.production -f compose.prod.yml)
+"${compose[@]}" config -q
+
+# A persistent volume means there may already be application data. Fail closed if it cannot be dumped.
+had_database=false
+if docker volume inspect metas_postgres_data >/dev/null 2>&1; then had_database=true; fi
+"${compose[@]}" build backend frontend
+"${compose[@]}" up -d --wait db redis
+
+if [[ $had_database == true ]]; then
+  backup_dir=${BACKUP_DIR:-"$HOME/metas-backups"}
+  mkdir -p -m 700 "$backup_dir"
+  chmod 700 "$backup_dir"
+  backup="$backup_dir/metas-$(date -u +%Y%m%dT%H%M%SZ)-${expected:0:12}.dump"
+  umask 077
+  "${compose[@]}" exec -T db sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$backup.tmp"
+  [[ -s $backup.tmp ]] && "${compose[@]}" exec -T db pg_restore -l < "$backup.tmp" >/dev/null || { rm -f "$backup.tmp"; echo 'Database backup validation failed; no migration attempted' >&2; exit 1; }
+  mv "$backup.tmp" "$backup"
+  echo "Verified pre-migration backup: $backup"
+fi
+
+"${compose[@]}" run --rm --no-deps backend python -m django collectstatic --noinput
+"${compose[@]}" run --rm --no-deps backend python -m django migrate --noinput
+"${compose[@]}" up -d --no-deps backend
+"${compose[@]}" up -d --no-deps frontend
+
+for service in backend frontend; do
+  healthy=false
+  for attempt in $(seq 1 30); do
+    container=$("${compose[@]}" ps -q "$service")
+    if [[ -n $container && $(docker inspect --format '{{.State.Health.Status}}' "$container") == healthy ]]; then
+      healthy=true
+      break
+    fi
+    sleep 3
+  done
+  [[ $healthy == true ]] || { echo "$service failed health check; release not marked (restore backup manually if needed)" >&2; exit 1; }
+done
+"${compose[@]}" exec -T frontend wget -q -O /dev/null http://127.0.0.1/healthz
+"${compose[@]}" exec -T backend python -c "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/healthz', headers={'Host':'metas.raulcamargo.com.br','X-Forwarded-Proto':'https'}), timeout=3).read()"
+printf '%s\n' "$expected" > .release.tmp
+mv .release.tmp .release
+echo "Released $expected"
