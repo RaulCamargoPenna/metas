@@ -8,7 +8,7 @@ expected=${1:?expected CI commit SHA required}
 exec 9>.deploy.lock
 flock -n 9 || { echo 'Another deployment is in progress' >&2; exit 1; }
 
-for file in .env.production secrets/postgres_password; do
+for file in .env.production secrets/postgres_password secrets/grafana_admin_password; do
   [[ -s $file ]] || { echo "Missing required $file" >&2; exit 1; }
 done
 for file in .env.production secrets/postgres_password; do
@@ -22,7 +22,7 @@ actual=$(git rev-parse refs/remotes/origin/master)
 git cat-file -e "$expected^{commit}"
 
 git switch --detach "$expected"
-compose=(docker compose --env-file .env.production -f compose.prod.yml)
+compose=(docker compose --env-file .env.production -f compose.prod.yml -f compose.observability.yml)
 "${compose[@]}" config -q
 
 # A persistent volume means there may already be application data. Fail closed if it cannot be dumped.
@@ -30,6 +30,7 @@ had_database=false
 if docker volume inspect metas_postgres_data >/dev/null 2>&1; then had_database=true; fi
 "${compose[@]}" build backend frontend
 "${compose[@]}" up -d --wait db redis
+"${compose[@]}" up -d --no-deps tempo
 
 if [[ $had_database == true ]]; then
   backup_dir=${BACKUP_DIR:-"$HOME/metas-backups"}
@@ -47,19 +48,27 @@ fi
 "${compose[@]}" run --rm --no-deps backend python -m django migrate --noinput
 "${compose[@]}" up -d --no-deps backend
 "${compose[@]}" up -d --no-deps frontend
+"${compose[@]}" up -d --no-deps prometheus tempo grafana
 
-for service in backend frontend; do
+for service in backend frontend prometheus tempo grafana; do
   healthy=false
   for attempt in $(seq 1 30); do
     container=$("${compose[@]}" ps -q "$service")
-    if [[ -n $container && $(docker inspect --format '{{.State.Health.Status}}' "$container") == healthy ]]; then
-      healthy=true
-      break
+    if [[ -n $container ]]; then
+      if [[ $service == backend || $service == frontend ]]; then
+        status=$(docker inspect --format '{{.State.Health.Status}}' "$container")
+        [[ $status == healthy ]] && healthy=true
+      else
+        status=$(docker inspect --format '{{.State.Running}}' "$container")
+        [[ $status == true ]] && healthy=true
+      fi
     fi
+    [[ $healthy == true ]] && break
     sleep 3
   done
-  [[ $healthy == true ]] || { echo "$service failed health check; release not marked (restore backup manually if needed)" >&2; exit 1; }
+  [[ $healthy == true ]] || { echo "$service failed container check; release not marked (restore backup manually if needed)" >&2; exit 1; }
 done
+"${compose[@]}" exec -T backend python - < scripts/check-observability.py
 "${compose[@]}" exec -T frontend wget -q -O /dev/null http://127.0.0.1/healthz
 "${compose[@]}" exec -T backend python -c "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/healthz', headers={'Host':'metas.raulcamargo.com.br','X-Forwarded-Proto':'https'}), timeout=3).read()"
 printf '%s\n' "$expected" > .release.tmp

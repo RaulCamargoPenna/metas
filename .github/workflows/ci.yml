@@ -50,10 +50,13 @@ jobs:
       - name: Validate Compose and deployment script
         run: |
           set -euo pipefail
-          trap 'rm -f .env.production secrets/postgres_password' EXIT
+          trap 'rm -f .env.production secrets/postgres_password secrets/grafana_admin_password' EXIT
           cp .env.production.example .env.production
           mkdir -p secrets
           printf 'ci-placeholder-not-a-secret\n' > secrets/postgres_password
-          chmod 600 .env.production secrets/postgres_password
+          printf 'ci-placeholder-not-a-secret\n' > secrets/grafana_admin_password
+          chmod 600 .env.production secrets/postgres_password secrets/grafana_admin_password
           bash -n scripts/deploy.sh scripts/deploy-after-ci.sh
-          docker compose --env-file .env.production -f compose.prod.yml config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); assert all("ports" not in service for service in c["services"].values()); assert c["services"]["backend"]["environment"]["DJANGO_SETTINGS_MODULE"] == "core.settings"'
+          python3 -m unittest discover -s tests -v
+          docker compose --env-file .env.production -f compose.prod.yml -f compose.observability.yml config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); assert all(not s.get("ports") for n,s in c["services"].items() if n!="grafana"); p=c["services"]["grafana"]["ports"]; assert len(p)==1 and p[0]["host_ip"]=="127.0.0.1" and p[0]["published"]=="3000" and p[0]["target"]==3000; assert c["services"]["backend"]["environment"]["DJANGO_SETTINGS_MODULE"]=="core.settings"'
+          docker compose --env-file .env.production -f compose.prod.yml -f compose.observability.yml config -q

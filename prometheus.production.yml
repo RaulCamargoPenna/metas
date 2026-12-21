@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: backend
+    metrics_path: /api/v1/metrics
+    # Django enforces HTTPS in production; this is an internal-only HTTP hop.
+    http_headers:
+      X-Forwarded-Proto:
+        values: [https]
+    static_configs:
+      # Docker-only DNS alias on the backend. Django's production ALLOWED_HOSTS accepts this Host.
+      - targets: ['metas.raulcamargo.com.br:8000']
