@@ -75,6 +75,9 @@ done
 "${compose[@]}" exec -T backend python - < scripts/check-observability.py
 "${compose[@]}" exec -T frontend wget -q -O /dev/null http://127.0.0.1/healthz
 "${compose[@]}" exec -T backend python -c "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/healthz', headers={'Host':'metas.raulcamargo.com.br','X-Forwarded-Proto':'https'}), timeout=3).read()"
+# The public URL must serve Grafana rather than the SPA fallback before recording a release.
+curl -fsS --max-time 20 https://metas.raulcamargo.com.br/grafana/login | python3 -c 'import sys; assert "grafana" in sys.stdin.read().lower(), "Grafana login missing"'
+[[ $(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' https://metas.raulcamargo.com.br/api/v1/metrics/) == 404 ]] || { echo 'Public metrics endpoint is not blocked' >&2; exit 1; }
 printf '%s\n' "$expected" > .release.tmp
 mv .release.tmp .release
 echo "Released $expected"

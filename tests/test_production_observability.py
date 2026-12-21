@@ -35,6 +35,16 @@ class ProductionObservabilityTests(unittest.TestCase):
         self.assertEqual(set(self.services["backend"]["networks"]), {"internal"})
         self.assertIn("metas.raulcamargo.com.br", self.services["backend"]["networks"]["internal"]["aliases"])
 
+    def test_grafana_subpath_is_proxied_without_exposing_prometheus(self):
+        nginx = (ROOT / "frontend/nginx.conf").read_text()
+        self.assertIn("location = /grafana { return 301 /grafana/; }", nginx)
+        self.assertIn("location ^~ /grafana/ {", nginx)
+        self.assertIn("proxy_pass http://$grafana_upstream;", nginx)
+        self.assertEqual(self.services["grafana"]["environment"]["GF_SERVER_ROOT_URL"], "https://metas.raulcamargo.com.br/grafana/")
+        self.assertEqual(self.services["grafana"]["environment"]["GF_SERVER_SERVE_FROM_SUB_PATH"], "true")
+        self.assertEqual(set(self.services["prometheus"]["networks"]), {"internal"})
+        self.assertFalse(self.services["prometheus"].get("ports"))
+
     def test_scrape_uses_allowed_host_alias(self):
         config = (ROOT / "prometheus.production.yml").read_text()
         self.assertIn("metas.raulcamargo.com.br:8000", config)
@@ -60,6 +70,16 @@ class ProductionObservabilityTests(unittest.TestCase):
         self.assertIn("up -d --no-deps prometheus tempo grafana", script)
         self.assertIn("chmod 755 grafana grafana/provisioning grafana/provisioning/datasources", script)
         self.assertIn("chmod 644 prometheus.production.yml tempo.yml grafana/provisioning/datasources/observability.yml", script)
+
+    def test_release_checks_grafana_subpath_before_marking_success(self):
+        script = (ROOT / "scripts/deploy.sh").read_text()
+        self.assertIn('https://metas.raulcamargo.com.br/grafana/login', script)
+        self.assertLess(script.index('https://metas.raulcamargo.com.br/grafana/login'), script.index('mv .release.tmp .release'))
+
+    def test_poller_reports_verified_release_to_github(self):
+        script = (ROOT / "scripts/deploy-after-ci.sh").read_text()
+        self.assertIn('python3 scripts/report_deployment.py "$sha" "$state_dir"', script)
+        self.assertLess(script.index('bash scripts/deploy.sh "$sha"'), script.rindex('python3 scripts/report_deployment.py "$sha" "$state_dir"'))
 
     def test_poller_executes_tested_checkout_script(self):
         script = (ROOT / "scripts/deploy-after-ci.sh").read_text()
