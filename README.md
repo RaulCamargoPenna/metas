@@ -38,7 +38,11 @@ npm test
 npm run build
 ```
 
-The workflow in `.github/workflows/ci.yml` runs these checks on every push and pull request without starting the development services.
+The workflow in `.github/workflows/ci.yml` runs these checks on every push and pull request without starting the development services. On a successful push to `master`, it deploys that exact SHA via the GitHub-hosted SSH job.
+
+## Production deployment
+
+See [docs/deployment.md](docs/deployment.md) for the VPS prerequisites, credentials, DNS/TLS proxy configuration, backup and rollback instructions. Production uses `compose.prod.yml`, separate from the local `compose.yml`.
 
 ## Repository structure
 
@@ -52,4 +56,4 @@ API routes are under `/api/v1/`. The chat uses `POST /api/v1/chat/ia/stream` and
 
 ## Current limitations
 
-Deployment, HTTPS, backups, and a production server are not configured yet. CI checks tests and builds, but does not verify a deployment. AI tests mock the provider and do not use OpenRouter quota. See [backend/README.md](backend/README.md) for performance data and commands, and [frontend/README.md](frontend/README.md) for more on the interface and design system.
+The production stack needs an existing HTTPS edge proxy, DNS, SSH credentials and database secret on the VPS; repository changes alone do not provision those. CI exercises code tests and builds, while the deployment job checks container health after releasing. AI tests mock the provider and do not use OpenRouter quota. See [backend/README.md](backend/README.md) for performance data and commands, and [frontend/README.md](frontend/README.md) for more on the interface and design system.
