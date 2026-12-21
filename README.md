@@ -57,3 +57,5 @@ API routes are under `/api/v1/`. The chat uses `POST /api/v1/chat/ia/stream` and
 ## Current limitations
 
 The production stack needs an existing HTTPS edge proxy, DNS, and database secret on the VPS; repository changes alone do not provision those. CI exercises code tests and builds, while the VPS deployment script checks container health before marking a release. AI tests mock the provider and do not use OpenRouter quota. See [backend/README.md](backend/README.md) for performance data and commands, and [frontend/README.md](frontend/README.md) for more on the interface and design system.
+
+Live on: https://metas.raulcamargo.com.br/
