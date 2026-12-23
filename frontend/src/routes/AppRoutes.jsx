@@ -9,6 +9,7 @@ import { GoalDetail } from '../pages/GoalDetail'
 import { Register } from '../pages/Register'
 import { Feed } from '../pages/Feed'
 import { PublicGoalDetail } from '../pages/PublicGoalDetail'
+import { PublicProfile } from '../pages/PublicProfile'
 import { DesignSystem } from '../pages/DesignSystem'
 
 export function AppRoutes() {
@@ -18,6 +19,7 @@ export function AppRoutes() {
       <Route path="/login" element={<Login />} />
       <Route path="/cadastro" element={<Register />} />
       <Route path="/perfil" element={<Profile />} />
+      <Route path="/p/:username" element={<PublicProfile />} />
       <Route path="/metas" element={<Goals />} />
       <Route path="/metas/nova" element={<NewGoal />} />
       <Route path="/metas/:goalId" element={<GoalDetail />} />

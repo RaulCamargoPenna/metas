@@ -79,7 +79,7 @@ export function PublicGoalPost({ goal }) {
     <article className={`${socialSurface} overflow-hidden`} aria-label={`Publicação de ${owner}: ${goal.name}`}>
       <div className="flex items-center gap-3 px-5 pt-5 sm:px-6 sm:pt-6">
         <UserAvatar username={owner} image={goal.image} className="h-11 w-11 text-sm" />
-        <div className="min-w-0 flex-1"><p className="truncate text-sm font-extrabold text-emerald-950">{owner}</p><p className="mt-0.5 text-xs text-slate-500">Compartilhou uma meta{goal.created_at && <> · <time dateTime={goal.created_at}>{dateFormatter.format(new Date(goal.created_at))}</time></>}</p></div>
+        <div className="min-w-0 flex-1"><Link to={`/p/${encodeURIComponent(owner)}`} className="truncate text-sm font-extrabold text-emerald-950 hover:underline">{owner}</Link><p className="mt-0.5 text-xs text-slate-500">Compartilhou uma meta{goal.created_at && <> · <time dateTime={goal.created_at}>{dateFormatter.format(new Date(goal.created_at))}</time></>}</p></div>
         <span className="rounded-full bg-emerald-100/75 px-3 py-1 text-[10px] font-extrabold text-emerald-800">Pública</span>
       </div>
       <div className="px-5 py-5 sm:px-6">
