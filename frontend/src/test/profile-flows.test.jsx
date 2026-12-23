@@ -12,7 +12,7 @@ describe('perfil', () => {
     const fetchMock = mockFetch({
       'GET /api/v1/user': json(profile),
       'PATCH /api/v1/user': (options) => {
-        expect(JSON.parse(options.body)).toEqual({ username: 'ana', first_name: 'Ana Maria', last_name: 'Silva', email: 'ana@example.com', bio: 'Minha jornada' })
+        expect(JSON.parse(options.body)).toEqual({ username: 'ana', first_name: 'Ana Maria', last_name: 'Silva', bio: 'Minha jornada' })
         return json({ ...profile, first_name: 'Ana Maria' })
       },
     })
@@ -106,8 +106,8 @@ describe('perfil', () => {
     await browser.clear(screen.getByLabelText('Confirmar nova senha'))
     await browser.type(screen.getByLabelText('Confirmar nova senha'), 'nova1234')
     await browser.click(screen.getByRole('button', { name: 'Atualizar senha' }))
-    expect(await screen.findByText('Senha alterada com sucesso.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Senha atual')).toHaveValue('')
+    expect(await screen.findByText('Senha alterada. Entre novamente com sua nova senha.')).toBeInTheDocument()
+    expect(localStorage.getItem('metas_refresh_token')).toBeNull()
   })
 
   it('mostra o erro retornado para a senha atual incorreta', async () => {

@@ -82,21 +82,19 @@ describe('login', () => {
 })
 
 describe('cadastro', () => {
-  it('cria a conta e entra automaticamente', async () => {
+  it('cria a conta e orienta ativação por e-mail antes do login', async () => {
     const browser = userEvent.setup()
     const fetchMock = mockFetch({
       'POST /api/v1/register': (options) => {
         expect(JSON.parse(options.body)).toEqual({ username: 'ana', first_name: 'Ana', last_name: 'Silva', email: 'ana@example.com', password: 'senha123' })
         return json(user, 201)
       },
-      'POST /api/v1/token': json({ access: 'access', refresh: 'refresh' }),
-      'GET /api/v1/feed': json({ results: [], next: null }),
     })
     renderAt('/cadastro')
     await fillRegistration(browser)
     await browser.click(screen.getByRole('button', { name: 'Criar minha conta' }))
-    expect(await screen.findByRole('heading', { name: 'Feed da comunidade' })).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(await screen.findByRole('status')).toHaveTextContent('Enviamos um link de ativação')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('não envia senhas diferentes', async () => {
@@ -120,15 +118,14 @@ describe('cadastro', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Usuário: Este usuário já existe.')
   })
 
-  it('preserva o cadastro se o login automático falhar', async () => {
+  it('mostra o próximo passo sem tentar login automático', async () => {
     const browser = userEvent.setup()
     mockFetch({
       'POST /api/v1/register': json(user, 201),
-      'POST /api/v1/token': json({ detail: 'Unavailable' }, 503),
     })
     renderAt('/cadastro')
     await fillRegistration(browser)
     await browser.click(screen.getByRole('button', { name: 'Criar minha conta' }))
-    expect(await screen.findByText('Conta criada com sucesso! Entre para continuar.')).toBeInTheDocument()
+    expect(await screen.findByRole('status')).toHaveTextContent('Abra o link para ativar a conta')
   })
 })

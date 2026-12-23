@@ -169,3 +169,34 @@ export async function registerUser(data) {
   if (!response.ok) throw new Error(await readApiError(response, 'Não foi possível criar sua conta.'))
   return response.json()
 }
+
+async function publicPost(path, body, fallback) {
+  let response
+  try {
+    response = await fetch(`${apiBase}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  } catch (error) {
+    throw new Error('Não foi possível conectar ao servidor. Tente novamente.', { cause: error })
+  }
+  if (!response.ok) throw new Error(await readApiError(response, fallback))
+  return response.json()
+}
+
+export function activateAccount(uid, token) {
+  return publicPost('/activate', { uid, token }, 'Não foi possível ativar a conta.')
+}
+
+export function resendActivation(email) {
+  return publicPost('/activate/resend', { email }, 'Não foi possível reenviar o link de ativação.')
+}
+
+export function requestPasswordReset(email) {
+  return publicPost('/password/reset', { email }, 'Não foi possível enviar o link de recuperação.')
+}
+
+export function confirmPasswordReset(uid, token, new_password) {
+  return publicPost('/password/reset/confirm', { uid, token, new_password }, 'Não foi possível redefinir a senha.')
+}

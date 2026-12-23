@@ -11,6 +11,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
     class Meta:
         fields = ['username', 'first_name', 'last_name', 'email', 'image', 'bio', 'followers_count', 'following_count']
         model = CustomUser
+        read_only_fields = ['email']
 
 
 class PublicUserSerializer(serializers.ModelSerializer):
@@ -27,9 +28,18 @@ class PublicUserSerializer(serializers.ModelSerializer):
         return self.context['request'].user.pk == instance.pk
         
 class RegisterUserSerializer(serializers.ModelSerializer):
+    email = serializers.EmailField(required=True)
+
     class Meta:
         fields = ['username', 'first_name', 'last_name', 'email', 'password']
         model = CustomUser
+        extra_kwargs = {'password': {'write_only': True}}
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        if CustomUser.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError('Este e-mail já está em uso.')
+        return value
         
     def validate_password(self, value):
         validate_password(value)
@@ -37,7 +47,7 @@ class RegisterUserSerializer(serializers.ModelSerializer):
         
     def create(self, validated_data):
         password = validated_data.pop("password")
-        user = CustomUser(**validated_data)
+        user = CustomUser(**validated_data, is_active=False)
         user.set_password(password)
         user.save()
         
@@ -48,7 +58,19 @@ class ChangePasswordSerializer(serializers.Serializer):
     new_password = serializers.CharField(required=True)
     
     def validate_new_password(self, value):
-        validate_password(value)
+        validate_password(value, self.context.get('request').user if self.context.get('request') else None)
+        return value
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    new_password = serializers.CharField()
+
+    def validate_new_password(self, value):
+        validate_password(value, self.context['user'])
         return value
     
 class NotificationsSerializer(serializers.ModelSerializer):

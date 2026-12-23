@@ -1,6 +1,14 @@
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.core.cache import cache
+from django.core import mail
+from unittest.mock import patch
+from urllib.parse import urlsplit
+import re
+from datetime import timedelta
+from django.utils import timezone
+from django.contrib.auth.tokens import default_token_generator
+from accounts.services.auth_emails import activation_token_generator
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -8,13 +16,16 @@ from accounts.models import CustomUser, Follow, Notifications
 
 
 class AuthTestCases(APITestCase):
+    def setUp(self):
+        cache.clear()
+
         
     def test_create_existent_username(self):
         
         CustomUser.objects.create(username='Test12', password='M1234578@!')
         
         url = reverse('accounts:register')
-        data={"username": 'Test12', 'password': 'M1234578@!'}
+        data={"username": 'Test12', 'email': 'test12@example.com', 'password': 'M1234578@!'}
         
         response = self.client.post(url, data, format='json')
        
@@ -24,12 +35,122 @@ class AuthTestCases(APITestCase):
     def test_create_user(self):
         
         url = reverse('accounts:register')
-        data={"username": 'Test12', 'password': 'M1234578@!'}
+        data={"username": 'Test12', 'email': 'test12@example.com', 'password': 'M1234578@!'}
         
         response = self.client.post(url, data, format='json')
        
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(CustomUser.objects.count(), 1)
+        self.assertFalse(CustomUser.objects.get(username='Test12').is_active)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('/ativar-conta/', mail.outbox[0].body)
+        self.assertNotIn('password', response.data)
+
+    def test_activate_account_from_email_link(self):
+        self.client.post(reverse('accounts:register'), {
+            'username': 'ana', 'email': 'ana@example.com', 'password': 'Senha123@!'
+        })
+        url = re.search(r'https?://\S+/ativar-conta/\S+', mail.outbox[0].body).group(0)
+        uid, token = urlsplit(url).path.rstrip('/').split('/')[-2:]
+        blocked = self.client.post(reverse('accounts:token_obtain_pair'), {'username': 'ana', 'password': 'Senha123@!'})
+        activated = self.client.post(reverse('accounts:activate'), {'uid': uid, 'token': token})
+        replay = self.client.post(reverse('accounts:activate'), {'uid': uid, 'token': token})
+        login = self.client.post(reverse('accounts:token_obtain_pair'), {'username': 'ana', 'password': 'Senha123@!'})
+
+        self.assertEqual(blocked.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(activated.status_code, status.HTTP_200_OK)
+        self.assertEqual(replay.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(login.status_code, status.HTTP_200_OK)
+
+    def test_register_rejects_duplicate_email_case_insensitively(self):
+        CustomUser.objects.create_user(username='ana', email='ANA@example.com', password='Senha123@!')
+        response = self.client.post(reverse('accounts:register'), {
+            'username': 'outra', 'email': 'ana@example.com', 'password': 'Senha123@!'
+        })
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(CustomUser.objects.count(), 1)
+
+    def test_register_rolls_back_when_email_cannot_be_sent(self):
+        with patch('accounts.services.auth_emails.send_mail', side_effect=OSError('SMTP unavailable')):
+            with self.assertRaises(OSError):
+                self.client.post(reverse('accounts:register'), {
+                    'username': 'ana', 'email': 'ana@example.com', 'password': 'Senha123@!'
+                })
+        self.assertFalse(CustomUser.objects.filter(username='ana').exists())
+
+    def test_password_reset_uses_single_use_link_and_generic_request_response(self):
+        user = CustomUser.objects.create_user(username='ana', email='ana@example.com', password='Senha123@!')
+        login = self.client.post(reverse('accounts:token_obtain_pair'), {'username': 'ana', 'password': 'Senha123@!'})
+        old_access = login.data['access']
+        unknown = self.client.post(reverse('accounts:password_reset'), {'email': 'other@example.com'})
+        known = self.client.post(reverse('accounts:password_reset'), {'email': 'ANA@example.com'})
+        self.assertEqual(unknown.data, known.data)
+        self.assertEqual(len(mail.outbox), 1)
+        url = re.search(r'https?://\S+/redefinir-senha/\S+', mail.outbox[0].body).group(0)
+        uid, token = urlsplit(url).path.rstrip('/').split('/')[-2:]
+        invalid = self.client.post(reverse('accounts:password_reset_confirm'), {
+            'uid': uid, 'token': 'invalid', 'new_password': 'OutraSenha123@!'
+        })
+        weak = self.client.post(reverse('accounts:password_reset_confirm'), {
+            'uid': uid, 'token': token, 'new_password': '123'
+        })
+        valid = self.client.post(reverse('accounts:password_reset_confirm'), {
+            'uid': uid, 'token': token, 'new_password': 'OutraSenha123@!'
+        })
+        replay = self.client.post(reverse('accounts:password_reset_confirm'), {
+            'uid': uid, 'token': token, 'new_password': 'TerceiraSenha123@!'
+        })
+        user.refresh_from_db()
+        self.assertEqual(invalid.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(weak.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(valid.status_code, status.HTTP_200_OK)
+        self.assertEqual(replay.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(user.check_password('OutraSenha123@!'))
+        old_session = self.client.get(reverse('accounts:user_details'), headers={'Authorization': f'Bearer {old_access}'})
+        self.assertEqual(old_session.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_inactive_account_cannot_request_password_reset(self):
+        CustomUser.objects.create_user(username='ana', email='ana@example.com', password='Senha123@!', is_active=False)
+        response = self.client.post(reverse('accounts:password_reset'), {'email': 'ana@example.com'})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_inactive_account_can_request_new_activation_link(self):
+        CustomUser.objects.create_user(username='ana', email='ana@example.com', password='Senha123@!', is_active=False)
+        unknown = self.client.post(reverse('accounts:activate_resend'), {'email': 'other@example.com'})
+        sent = self.client.post(reverse('accounts:activate_resend'), {'email': 'ANA@example.com'})
+        self.assertEqual(unknown.data, sent.data)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('/ativar-conta/', mail.outbox[0].body)
+
+    def test_email_delivery_failure_does_not_reveal_existing_account(self):
+        CustomUser.objects.create_user(username='ana', email='ana@example.com', password='Senha123@!')
+        with patch('accounts.views.send_password_reset_email', side_effect=OSError('SMTP unavailable')):
+            with patch('accounts.views.logger.exception'):
+                known = self.client.post(reverse('accounts:password_reset'), {'email': 'ana@example.com'})
+        unknown = self.client.post(reverse('accounts:password_reset'), {'email': 'other@example.com'})
+        self.assertEqual(known.status_code, status.HTTP_200_OK)
+        self.assertEqual(known.data, unknown.data)
+
+    def test_links_expire_and_reject_malformed_data(self):
+        user = CustomUser.objects.create_user(username='ana', email='ana@example.com', password='Senha123@!', is_active=False)
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        activation = activation_token_generator.make_token(user)
+        with patch.object(activation_token_generator, '_now', return_value=timezone.now().replace(tzinfo=None) + timedelta(days=2)):
+            expired = self.client.post(reverse('accounts:activate'), {'uid': uid, 'token': activation})
+        malformed = self.client.post(reverse('accounts:activate'), {'uid': 12, 'token': ['bad']}, format='json')
+        self.assertEqual(expired.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(malformed.status_code, status.HTTP_400_BAD_REQUEST)
+        user.is_active = True
+        user.save(update_fields=['is_active'])
+        reset = default_token_generator.make_token(user)
+        with patch.object(default_token_generator, '_now', return_value=timezone.now().replace(tzinfo=None) + timedelta(days=2)):
+            expired_reset = self.client.post(reverse('accounts:password_reset_confirm'), {
+                'uid': uid, 'token': reset, 'new_password': 'NovaSenha123@!'
+            })
+        self.assertEqual(expired_reset.status_code, status.HTTP_400_BAD_REQUEST)
         
     def test_generate_tokens(self):
         user = CustomUser.objects.create(username='Test12', password='M1234578@!')
@@ -137,6 +258,12 @@ class ProfileAndPermissionsTest(APITestCase):
         self.assertEqual(self.user.first_name, 'Nome')
         self.assertEqual(self.user.bio, 'Minha biografia')
         self.assertEqual(self.other_user.first_name, '')
+
+    def test_email_cannot_be_changed_without_verification(self):
+        response = self.client.patch(reverse('accounts:user_details'), {'email': 'new@example.com'}, headers=self.headers)
+        self.user.refresh_from_db()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.user.email, '')
 
     def test_change_password_requires_old_password(self):
         url = reverse('accounts:change_password')

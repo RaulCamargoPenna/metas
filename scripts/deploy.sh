@@ -8,10 +8,10 @@ expected=${1:?expected CI commit SHA required}
 exec 9>.deploy.lock
 flock -n 9 || { echo 'Another deployment is in progress' >&2; exit 1; }
 
-for file in .env.production secrets/postgres_password secrets/grafana_admin_password; do
+for file in .env.production secrets/postgres_password secrets/smtp_password secrets/grafana_admin_password; do
   [[ -s $file ]] || { echo "Missing required $file" >&2; exit 1; }
 done
-for file in .env.production secrets/postgres_password; do
+for file in .env.production secrets/postgres_password secrets/smtp_password; do
   [[ $(stat -c '%a' "$file") == 600 ]] || { echo "$file must be chmod 600" >&2; exit 1; }
 done
 [[ -z $(git status --porcelain --untracked-files=normal) ]] || { echo 'Working tree must be clean' >&2; exit 1; }

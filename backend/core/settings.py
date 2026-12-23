@@ -121,13 +121,18 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
-    'DEFAULT_THROTTLE_RATES': {'ia': '10/min', 'login': '5/min'},
+    'DEFAULT_THROTTLE_RATES': {'ia': '10/min', 'login': '5/min', 'auth_email': '10/min'},
 }
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=59, days=1),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
+    "CHECK_REVOKE_TOKEN": True,
 }
+
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
+FRONTEND_URL = os.getenv('FRONTEND_URL', 'https://metas.raulcamargo.com.br' if PRODUCTION else 'http://localhost:5173').rstrip('/')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Metas <no-reply@metas.raulcamargo.com.br>')
 
 LANGUAGE_CODE = 'pt-br'
 
@@ -151,6 +156,7 @@ MAILERS = {
         **({'OPTIONS': {
             'host': os.getenv('EMAIL_HOST', 'localhost'),
             'port': int(os.getenv('EMAIL_PORT', '25')),
+            'timeout': int(os.getenv('EMAIL_TIMEOUT', '10')),
             'username': os.getenv('EMAIL_HOST_USER', ''),
             'password': (Path(os.environ['EMAIL_HOST_PASSWORD_FILE']).read_text().strip()
                          if os.getenv('EMAIL_HOST_PASSWORD_FILE') else ''),

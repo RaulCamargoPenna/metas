@@ -13,9 +13,9 @@ Vite proxies `/api` and `/media` to `http://backend:8000`, the backend service n
 
 Login sends `username` and `password` to `/api/v1/token`. Tokens are stored in `localStorage` to preserve the session across tabs and page loads, and access tokens are refreshed through `/api/v1/token/refresh` when needed. Open tabs respond to login and logout changes. Older sessions in `sessionStorage` are migrated automatically. Logging out removes the tokens. After login, the user goes to `/perfil`.
 
-Registration sends `username`, `first_name`, `last_name`, `email`, and `password` to `POST /api/v1/register`. After creating the account, the frontend attempts to log in automatically. If login is unavailable, it redirects to `/login` with a registration confirmation.
+Registration sends `username`, `first_name`, `last_name`, `email`, and `password` to `POST /api/v1/register`. The new account stays inactive until the user opens the activation link sent by email. The link opens `/ativar-conta/:uid/:token`, which activates the account through the API. Expired activation links can be reissued at `/reenviar-ativacao`. The login page links to `/recuperar-senha`; the email link opens `/redefinir-senha/:uid/:token`.
 
-The profile page uses `GET /api/v1/user` and `PATCH /api/v1/user` to read and edit the username, first name, last name, email, bio, and image. Password changes use `POST /api/v1/change/password`.
+The profile page uses `GET /api/v1/user` and `PATCH /api/v1/user` to read the verified email and edit the username, first name, last name, bio, and image. Password changes use `POST /api/v1/change/password`.
 
 The feed uses `GET /api/v1/feed` and shows posts in a central column with actions directly on each post. Opening a comment thread calls `GET /api/v1/public/comment?goal=:id`; new comments are sent through `POST /api/v1/public/comment` and appear on the same post. Comments load only when the thread opens, with a retry option after an error. Public goal details use `GET /api/v1/public/goal/:id`. Both views display the author's image when available and initials otherwise. These API endpoints require authentication, so the pages require login.
 

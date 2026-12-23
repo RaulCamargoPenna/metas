@@ -11,6 +11,7 @@ import { Feed } from '../pages/Feed'
 import { PublicGoalDetail } from '../pages/PublicGoalDetail'
 import { PublicProfile } from '../pages/PublicProfile'
 import { DesignSystem } from '../pages/DesignSystem'
+import { ActivateAccount, ForgotPassword, ResendActivation, ResetPassword } from '../pages/AccountLinks'
 
 export function AppRoutes() {
   return (
@@ -18,6 +19,10 @@ export function AppRoutes() {
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
       <Route path="/cadastro" element={<Register />} />
+      <Route path="/ativar-conta/:uid/:token" element={<ActivateAccount />} />
+      <Route path="/reenviar-ativacao" element={<ResendActivation />} />
+      <Route path="/recuperar-senha" element={<ForgotPassword />} />
+      <Route path="/redefinir-senha/:uid/:token" element={<ResetPassword />} />
       <Route path="/perfil" element={<Profile />} />
       <Route path="/p/:username" element={<PublicProfile />} />
       <Route path="/metas" element={<Goals />} />
