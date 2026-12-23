@@ -21,6 +21,13 @@ from ia.services.tools import UserContext, retrieve_chat_history, retrieve_comme
 class IACallTest(TestCase):
     
     def setUp(self):
+        models_patcher = patch(
+            'ia.services.ia_calls.list_free_models_openrouter',
+            return_value=({'teste': {}, 'modelo-teste': {}}, status.HTTP_200_OK),
+        )
+        self.mock_model_list = models_patcher.start()
+        self.addCleanup(models_patcher.stop)
+
         self.call_instance = IAAnalyzes()
         self.user = CustomUser.objects.create(username='Test', password='M1234578@!')
         self.user.set_password('M1234578@!')
@@ -191,6 +198,33 @@ class IACallTest(TestCase):
         self.assertEqual(mock_create_agent.call_args.kwargs['context_schema'], UserContext)
         self.assertEqual(mock_create_agent.return_value.invoke.call_args.kwargs['context'].user_id, self.user.pk)
 
+    def test_validate_model_accepts_model_from_free_list(self):
+        self.call_instance.validate_model(model='modelo-teste')
+
+        self.mock_model_list.assert_called_once_with()
+
+    def test_validate_model_rejects_model_outside_free_list(self):
+        with self.assertRaises(ValueError) as caught:
+            self.call_instance.validate_model(model='modelo-pago')
+
+        self.assertEqual(caught.exception.args[0], {'detail': 'The model selected is not on the list'})
+
+    def test_validate_model_reports_model_list_failure(self):
+        self.mock_model_list.return_value = ({'erro': 'Falha no OpenRouter'}, status.HTTP_400_BAD_REQUEST)
+
+        with self.assertRaises(ValueError) as caught:
+            self.call_instance.validate_model(model='modelo-teste')
+
+        self.assertEqual(caught.exception.args[0], {'detail': 'Something went wrong calling the free models list.'})
+
+    def test_invalid_model_stops_chat_before_saving_messages(self):
+        with patch('ia.services.ia_calls.criar_llm') as mock_llm:
+            with self.assertRaises(ValueError):
+                self.call_instance.ai_chat(user_id=self.user.pk, user_message='Olá', model='modelo-pago')
+
+        mock_llm.assert_not_called()
+        self.assertFalse(Conversation.objects.filter(user=self.user).exists())
+
     @patch('ia.services.ia_calls.requests.get')
     def test_model_list_keeps_only_free_models_with_tools(self, mock_get):
         mock_get.return_value.json.return_value = {'data': [
@@ -322,6 +356,8 @@ class IAViewsTest(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response['Content-Type'], 'application/x-ndjson')
+        self.assertEqual(response['Cache-Control'], 'no-cache, no-transform')
+        self.assertEqual(response['X-Accel-Buffering'], 'no')
         self.assertEqual(json.loads(events)['type'], 'done')
         mocked.assert_called_once_with(user_id=self.user.pk, user_message='Oi', model='modelo-teste')
 
@@ -331,6 +367,28 @@ class IAViewsTest(APITestCase):
             headers=self.headers, format='json'
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_chat_stream_view_yields_first_chunk_before_finishing(self):
+        state = {'finished': False}
+
+        def fake_stream():
+            yield '{"type":"text","detail":"Olá"}\n'
+            state['finished'] = True
+            yield '{"type":"done","detail":"Olá"}\n'
+
+        with patch('ia.views.IAAnalyzes.ai_chat_stream', return_value=fake_stream()):
+            response = self.client.post(
+                reverse('ia:chat_ia_stream'),
+                {'message': 'Oi', 'model': 'modelo-teste'},
+                headers=self.headers, format='json'
+            )
+            chunks = iter(response.streaming_content)
+            first = next(chunks)
+
+            self.assertEqual(json.loads(first)['type'], 'text')
+            self.assertFalse(state['finished'])
+            self.assertEqual(json.loads(next(chunks))['type'], 'done')
+            self.assertTrue(state['finished'])
 
     def test_regular_chat_view_passes_user_message_and_model(self):
         with patch('ia.views.IAAnalyzes.ai_chat', return_value=({'resposta': 'Olá'}, 200)) as mocked:

@@ -51,6 +51,7 @@ class InsightOutput(BaseModel):
 class IAAnalyzes:
     
     def analize_user_goals(self, user_id, model):
+        self.validate_model(model=model)
         try:
             llm = criar_llm(model=model)
             
@@ -89,6 +90,7 @@ class IAAnalyzes:
         return content, status
     
     def ai_chat(self, user_id, user_message, model):
+        self.validate_model(model=model)
         try:
             
             serializer_class = IAChatSerializer
@@ -150,6 +152,7 @@ class IAAnalyzes:
         return content, status
     
     def ai_chat_stream(self, user_id, user_message, model):
+        self.validate_model(model=model)
         try:
             
             serializer_class = IAChatSerializer
@@ -223,6 +226,16 @@ class IAAnalyzes:
             
         except (openai.OpenAIError, httpx.HTTPError) as exc:
             yield json.dumps({"type": "error", "detail": str(exc)}, ensure_ascii=False) + "\n"
+    
+    def validate_model(self, model) -> None:
+        results, status = list_free_models_openrouter()
+        if status == 400:
+            raise ValueError({"detail": "Something went wrong calling the free models list."})
+            
+        if model not in results:
+            raise ValueError({"detail": "The model selected is not on the list"})
+        
+        
     
 def list_free_models_openrouter():
     try:

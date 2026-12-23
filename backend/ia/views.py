@@ -82,4 +82,7 @@ class IAChatStream(APIView):
         instance = IAAnalyzes()
         stream = instance.ai_chat_stream(user_id=request.user.pk, user_message=user_message, model=model)
 
-        return StreamingHttpResponse(stream, content_type='application/x-ndjson')
+        response = StreamingHttpResponse(stream, content_type='application/x-ndjson')
+        response['Cache-Control'] = 'no-cache, no-transform'
+        response['X-Accel-Buffering'] = 'no'
+        return response
