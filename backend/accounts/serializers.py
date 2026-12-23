@@ -1,7 +1,22 @@
 from rest_framework import serializers
 from django.contrib.auth.password_validation import validate_password
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from accounts.models import CustomUser, Notifications
+
+
+class EmailOrUsernameTokenObtainPairSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        identifier = attrs[self.username_field].strip()
+        attrs[self.username_field] = identifier
+        if '@' in identifier and not CustomUser.objects.filter(username=identifier).exists():
+            usernames = list(
+                CustomUser.objects.filter(email__iexact=identifier)
+                .values_list('username', flat=True)[:2]
+            )
+            if len(usernames) == 1:
+                attrs[self.username_field] = usernames[0]
+        return super().validate(attrs)
 
 
 class CustomUserSerializer(serializers.ModelSerializer):

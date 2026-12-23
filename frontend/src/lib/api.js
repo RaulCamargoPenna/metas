@@ -139,14 +139,14 @@ export async function fetchCollection(path) {
   return items
 }
 
-export async function login(username, password) {
+export async function login(identifier, password) {
   const response = await fetch(`${apiBase}/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ username: identifier, password }),
   })
   if (!response.ok) {
-    if (response.status === 400 || response.status === 401) throw new Error('Usuário ou senha incorretos. Tente novamente.')
+    if (response.status === 400 || response.status === 401) throw new Error('Usuário/e-mail ou senha incorretos. Tente novamente.')
     throw new Error('Não foi possível entrar agora. Tente novamente em instantes.')
   }
   const tokens = await response.json()

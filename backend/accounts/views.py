@@ -23,6 +23,7 @@ from .services.register_notification import notify
 from .serializers import (
     ChangePasswordSerializer,
     CustomUserSerializer,
+    EmailOrUsernameTokenObtainPairSerializer,
     NotificationsSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
@@ -42,6 +43,7 @@ def social_users(request):
     )
 
 class LoginView(TokenObtainPairView):
+    serializer_class = EmailOrUsernameTokenObtainPairSerializer
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'login'
 

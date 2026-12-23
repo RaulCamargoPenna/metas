@@ -165,6 +165,44 @@ class AuthTestCases(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertContains(response, 'access')
         self.assertContains(response, 'refresh')
+
+    def test_login_accepts_email_case_insensitively(self):
+        CustomUser.objects.create_user(username='ana', email='Ana@Example.com', password='Senha123@!')
+        response = self.client.post(reverse('accounts:token_obtain_pair'), {
+            'username': 'ANA@example.COM', 'password': 'Senha123@!'
+        })
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn('access', response.data)
+        self.assertIn('refresh', response.data)
+
+    def test_login_with_email_rejects_wrong_password_or_inactive_user(self):
+        user = CustomUser.objects.create_user(username='ana', email='ana@example.com', password='Senha123@!')
+        wrong_password = self.client.post(reverse('accounts:token_obtain_pair'), {
+            'username': 'ana@example.com', 'password': 'errada'
+        })
+        user.is_active = False
+        user.save(update_fields=['is_active'])
+        inactive = self.client.post(reverse('accounts:token_obtain_pair'), {
+            'username': 'ana@example.com', 'password': 'Senha123@!'
+        })
+        self.assertEqual(wrong_password.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(inactive.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_email_login_rejects_ambiguous_legacy_addresses(self):
+        CustomUser.objects.create_user(username='ana', email='shared@example.com', password='Senha123@!')
+        CustomUser.objects.create_user(username='bruna', email='SHARED@example.com', password='OutraSenha123@!')
+        response = self.client.post(reverse('accounts:token_obtain_pair'), {
+            'username': 'shared@example.com', 'password': 'Senha123@!'
+        })
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_exact_username_takes_precedence_when_it_contains_at(self):
+        CustomUser.objects.create_user(username='ana@example.com', email='other@example.com', password='Senha123@!')
+        CustomUser.objects.create_user(username='bruna', email='ana@example.com', password='OutraSenha123@!')
+        response = self.client.post(reverse('accounts:token_obtain_pair'), {
+            'username': 'ana@example.com', 'password': 'Senha123@!'
+        })
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
         
     def test_generate_new_tokens(self):
         user = CustomUser.objects.create(username='Test12', password='M1234578@!')

@@ -43,21 +43,37 @@ describe('login', () => {
       'GET /api/v1/feed': json({ results: [], next: null }),
     })
     renderAt('/login')
-    await browser.type(screen.getByLabelText('Nome de usuário'), 'ana')
+    await browser.type(screen.getByLabelText('Nome de usuário ou e-mail'), 'ana')
     await browser.type(screen.getByLabelText('Senha'), 'senha123')
     await browser.click(screen.getByRole('button', { name: 'Entrar na minha conta' }))
     expect(await screen.findByRole('heading', { name: 'Feed da comunidade' })).toBeInTheDocument()
     expect(localStorage.getItem('metas_refresh_token')).toBe('refresh')
   })
 
+  it('envia um e-mail no mesmo campo de login', async () => {
+    const browser = userEvent.setup()
+    mockFetch({
+      'POST /api/v1/token': (options) => {
+        expect(JSON.parse(options.body)).toEqual({ username: 'ANA@example.com', password: 'senha123' })
+        return json({ access: 'access', refresh: 'refresh' })
+      },
+      'GET /api/v1/feed': json({ results: [], next: null }),
+    })
+    renderAt('/login')
+    await browser.type(screen.getByLabelText('Nome de usuário ou e-mail'), 'ANA@example.com')
+    await browser.type(screen.getByLabelText('Senha'), 'senha123')
+    await browser.click(screen.getByRole('button', { name: 'Entrar na minha conta' }))
+    expect(await screen.findByRole('heading', { name: 'Feed da comunidade' })).toBeInTheDocument()
+  })
+
   it('mostra credenciais incorretas e mantém o formulário', async () => {
     const browser = userEvent.setup()
     mockFetch({ 'POST /api/v1/token': json({ detail: 'No active account' }, 401) })
     renderAt('/login')
-    await browser.type(screen.getByLabelText('Nome de usuário'), 'ana')
+    await browser.type(screen.getByLabelText('Nome de usuário ou e-mail'), 'ana')
     await browser.type(screen.getByLabelText('Senha'), 'errada')
     await browser.click(screen.getByRole('button', { name: 'Entrar na minha conta' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Usuário ou senha incorretos')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Usuário/e-mail ou senha incorretos')
     expect(screen.getByRole('link', { name: 'Crie sua conta' })).toHaveAttribute('href', '/cadastro')
   })
 
