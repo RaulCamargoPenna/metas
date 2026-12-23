@@ -1,9 +1,10 @@
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.core.cache import cache
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from accounts.models import CustomUser, Notifications
+from accounts.models import CustomUser, Follow, Notifications
 
 
 class AuthTestCases(APITestCase):
@@ -162,3 +163,64 @@ class ProfileAndPermissionsTest(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertFalse(Notifications.objects.get(pk=notification.pk).read)
+
+
+class FollowTest(APITestCase):
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(username='ana', password='Senha123@!')
+        self.target = CustomUser.objects.create_user(username='bruno', password='Senha123@!', email='privado@example.com')
+        self.other = CustomUser.objects.create_user(username='carla', password='Senha123@!')
+        self.client.force_authenticate(user=self.user)
+
+    def test_follow_and_unfollow_are_idempotent(self):
+        url = reverse('accounts:user_follow', kwargs={'username': 'bruno'})
+
+        with self.captureOnCommitCallbacks(execute=True):
+            created = self.client.post(url)
+        repeated = self.client.post(url)
+        profile = self.client.get(reverse('accounts:public_user', kwargs={'username': 'bruno'}))
+        own_profile = self.client.get(reverse('accounts:user_details'))
+        removed = self.client.delete(url)
+        removed_again = self.client.delete(url)
+
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(repeated.status_code, status.HTTP_200_OK)
+        self.assertEqual(Follow.objects.count(), 0)
+        self.assertEqual(profile.data['followers_count'], 1)
+        self.assertTrue(profile.data['is_following'])
+        self.assertEqual(own_profile.data['following_count'], 1)
+        self.assertNotIn('email', profile.data)
+        self.assertEqual(Notifications.objects.filter(user=self.target).count(), 1)
+        self.assertEqual(removed.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(removed_again.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_cannot_follow_self_or_missing_user(self):
+        self_response = self.client.post(reverse('accounts:user_follow', kwargs={'username': 'ana'}))
+        missing_response = self.client.post(reverse('accounts:user_follow', kwargs={'username': 'missing'}))
+
+        self.assertEqual(self_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(missing_response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertFalse(Follow.objects.exists())
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Follow.objects.create(follower=self.user, following=self.user)
+
+    def test_follow_requires_authentication(self):
+        self.client.force_authenticate(user=None)
+        response = self.client.post(reverse('accounts:user_follow', kwargs={'username': 'bruno'}))
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertFalse(Follow.objects.exists())
+
+    def test_lists_only_requested_users_connections(self):
+        Follow.objects.create(follower=self.user, following=self.target)
+        Follow.objects.create(follower=self.other, following=self.target)
+        Follow.objects.create(follower=self.target, following=self.other)
+
+        followers = self.client.get(reverse('accounts:user_followers', kwargs={'username': 'bruno'}))
+        following = self.client.get(reverse('accounts:user_following', kwargs={'username': 'bruno'}))
+        missing = self.client.get(reverse('accounts:public_user', kwargs={'username': 'missing'}))
+
+        self.assertEqual([person['username'] for person in followers.data['results']], ['ana', 'carla'])
+        self.assertEqual([person['username'] for person in following.data['results']], ['carla'])
+        self.assertEqual(followers.data['results'][0]['is_following'], False)
+        self.assertEqual(missing.status_code, status.HTTP_404_NOT_FOUND)

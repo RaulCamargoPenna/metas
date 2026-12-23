@@ -17,3 +17,15 @@ class Notifications(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     read = models.BooleanField(default=False)
     user = models.ForeignKey(CustomUser, on_delete=models.CASCADE)
+
+
+class Follow(models.Model):
+    follower = models.ForeignKey(CustomUser, related_name='following_links', on_delete=models.CASCADE)
+    following = models.ForeignKey(CustomUser, related_name='follower_links', on_delete=models.CASCADE)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['follower', 'following'], name='unique_follow'),
+            models.CheckConstraint(condition=~models.Q(follower=models.F('following')), name='cannot_follow_self'),
+        ]

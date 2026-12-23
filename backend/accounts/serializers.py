@@ -5,9 +5,26 @@ from accounts.models import CustomUser, Notifications
 
 
 class CustomUserSerializer(serializers.ModelSerializer):
+    followers_count = serializers.IntegerField(read_only=True)
+    following_count = serializers.IntegerField(read_only=True)
+
     class Meta:
-        fields = ['username', 'first_name', 'last_name', 'email', 'image', 'bio']
+        fields = ['username', 'first_name', 'last_name', 'email', 'image', 'bio', 'followers_count', 'following_count']
         model = CustomUser
+
+
+class PublicUserSerializer(serializers.ModelSerializer):
+    followers_count = serializers.IntegerField(read_only=True)
+    following_count = serializers.IntegerField(read_only=True)
+    is_following = serializers.BooleanField(read_only=True)
+    is_self = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CustomUser
+        fields = ['username', 'first_name', 'last_name', 'image', 'bio', 'followers_count', 'following_count', 'is_following', 'is_self']
+
+    def get_is_self(self, instance):
+        return self.context['request'].user.pk == instance.pk
         
 class RegisterUserSerializer(serializers.ModelSerializer):
     class Meta:

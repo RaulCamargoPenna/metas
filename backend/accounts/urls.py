@@ -6,7 +6,10 @@ from .views import (
     LoginView,
     NotificationsListView,
     NotificationsUpdateView,
+    PublicUserView,
     UserRegisterView,
+    UserConnectionsView,
+    UserFollowView,
     UserRetrieveUptade,
 )
 
@@ -20,4 +23,8 @@ urlpatterns = [
     path('change/password', CustomChangePasswordView.as_view(), name='change_password'),
     path('notifications', NotificationsListView.as_view(), name='notifications'),
     path('notifications/<str:pk>', NotificationsUpdateView.as_view(), name='notifications_update'),
+    path('users/<str:username>/follow', UserFollowView.as_view(), name='user_follow'),
+    path('users/<str:username>/followers', UserConnectionsView.as_view(), {'relation': 'followers'}, name='user_followers'),
+    path('users/<str:username>/following', UserConnectionsView.as_view(), {'relation': 'following'}, name='user_following'),
+    path('users/<str:username>', PublicUserView.as_view(), name='public_user'),
 ]
